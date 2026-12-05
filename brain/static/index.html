@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Brain · Den of Builders</title>
+<style>
+:root{--g:#1f9d55;--gd:#167a42;--gl:#e7f6ed;--bg:#f4f5f2;--card:#fff;--ink:#1d2321;--mut:#6b746f;--line:#e2e5e0;--red:#d92d20;--amber:#d98a00;--blue:#2f6fd6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,Arial,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;background:#fff;border-bottom:3px solid var(--g);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:650}
+header h1 span{color:var(--g)}
+.badge{padding:3px 9px;border-radius:99px;background:var(--gl);color:var(--gd);font-size:12px;font-weight:600;white-space:nowrap}
+.badge.warn{background:#fff3d6;color:#8a5a00}.badge.bad{background:#fde7e5;color:#a1271b}
+.grow{flex:1}
+#stopBtn{background:var(--red);color:#fff;border:0;border-radius:10px;padding:9px 22px;font-weight:800;font-size:15px;letter-spacing:.5px;cursor:pointer;box-shadow:0 2px 0 #9b1c13}
+#stopBtn:active{transform:translateY(2px);box-shadow:none}
+main{display:grid;grid-template-columns:300px minmax(380px,1fr) 340px;gap:14px;padding:14px;align-items:start}
+@media(max-width:1150px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #f0f2ee}
+.row:first-of-type{border-top:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#bbb;flex:none}
+.dot.ok{background:var(--g)}.dot.warn{background:var(--amber)}.dot.bad{background:var(--red)}
+.row b{font-weight:600}.row .v{margin-left:auto;color:var(--mut);font-size:12px;text-align:right}
+.sub{color:var(--mut);font-size:12px}
+.bar{height:6px;background:#eceeea;border-radius:4px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--g)}
+select,input[type=text],input[type=number],textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid #cfd4cd;border-radius:8px;background:#fff}
+textarea{min-height:150px;resize:vertical;font-size:13px}
+label{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}
+button{font:inherit;border:1px solid #cfd4cd;background:#fff;border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--g)}
+button.pri{background:var(--g);border-color:var(--g);color:#fff;font-weight:600}
+button.pri:hover{background:var(--gd)}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+#chat{height:52vh;min-height:320px;overflow:auto;padding:4px 2px}
+.msg{margin:8px 0;max-width:92%}
+.msg.u{margin-left:auto;text-align:right}
+.bub{display:inline-block;padding:8px 12px;border-radius:12px;background:#eef1ec;text-align:left;white-space:pre-wrap}
+.msg.u .bub{background:var(--g);color:#fff}
+.meta{font-size:11px;color:var(--mut);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap}
+.msg.u .meta{justify-content:flex-end}
+.chip{font-size:11px;padding:1px 7px;border-radius:99px;background:#e9eefb;color:#23458f;font-family:Consolas,monospace}
+.chip.allowed{background:var(--gl);color:var(--gd)}.chip.blocked{background:#fde7e5;color:#a1271b}.chip.dry_run{background:#f0eefc;color:#5a3fb0}
+.chip.harm{background:#a1271b;color:#fff}
+details.raw{font-size:11px;color:var(--mut)}details.raw pre{white-space:pre-wrap;background:#f6f7f5;padding:6px;border-radius:6px;margin:4px 0}
+.inbar{display:flex;gap:8px;margin-top:8px}
+#ptt{min-width:120px;background:#fff;border:2px solid var(--g);color:var(--gd);font-weight:700;user-select:none;touch-action:none}
+#ptt.rec{background:var(--red);border-color:var(--red);color:#fff}
+.opts{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mut)}
+.opts label{display:inline;margin:0;color:inherit}
+video{width:100%;max-height:300px;border-radius:8px;background:#111;aspect-ratio:4/3;object-fit:cover}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600}
+td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.slider{display:flex;align-items:center;gap:8px}.slider input{flex:1}
+.radio{display:flex;gap:6px;flex-wrap:wrap}.radio label{display:flex;gap:5px;align-items:center;margin:0;padding:5px 9px;border:1px solid #cfd4cd;border-radius:8px;color:var(--ink);cursor:pointer}
+.radio input:checked+span{font-weight:700;color:var(--gd)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222;color:#fff;padding:9px 16px;border-radius:9px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:.93}
+.wide{grid-column:1/-1}
+.kv{font-family:Consolas,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Robot <span>Brain</span></h1>
+  <span class="badge" id="hModel">model …</span>
+  <span class="badge" id="hSafety">safety …</span>
+  <span class="badge" id="hPi">body …</span>
+  <span class="grow"></span>
+  <span class="sub" id="hSession"></span>
+  <button id="stopBtn" title="Stops all robot motion (also: Esc key)">STOP</button>
+</header>
+
+<main>
+<!-- ============ LEFT: what is connected ============ -->
+<section>
+  <div class="card"><h2>Connected &amp; working <button style="margin-left:auto;padding:2px 8px" onclick="selfTest()">Self-test</button></h2>
+    <div id="status"></div>
+    <div id="selftest" class="sub"></div>
+  </div>
+  <div class="card"><h2>Ollama models on this PC</h2>
+    <div id="olist" class="sub">…</div>
+    <label>Download another model (name from ollama.com)</label>
+    <div class="inbar" style="margin-top:0"><input type="text" id="pullName" placeholder="e.g. qwen3:4b or llama3.2:3b"><button onclick="pullModel()">Get</button></div>
+    <div id="pulls" class="sub"></div>
+  </div>
+  <div class="card"><h2>Browser devices</h2>
+    <div id="devices" class="sub">Press “Enable mic &amp; camera” to list them.</div>
+    <div class="btns" style="margin-top:8px"><button onclick="enableDevices()">Enable mic &amp; camera</button></div>
+    <label>Microphone</label><select id="micSel"></select>
+    <label>Camera</label><select id="camSel"></select>
+  </div>
+</section>
+
+<!-- ============ MIDDLE: talk ============ -->
+<section>
+  <div class="card"><h2>Conversation <span class="sub" id="turnInfo" style="text-transform:none;letter-spacing:0"></span>
+      <button style="margin-left:auto;padding:2px 8px" onclick="resetChat()">New conversation</button></h2>
+    <div id="chat"></div>
+    <div class="inbar">
+      <button id="ptt" title="Hold to talk (or hold Space)">🎙 Hold to talk</button>
+      <input type="text" id="txt" placeholder="Type to the robot and press Enter…">
+      <button class="pri" onclick="sendText()">Send</button>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" id="optSpeak" checked> speak replies</label>
+      <label><input type="checkbox" id="optCam"> send camera snapshot (vision models)</label>
+      <label><input type="checkbox" id="optRaw"> show raw model output</label>
+    </div>
+  </div>
+  <div class="card"><h2>Camera</h2><video id="vid" autoplay muted playsinline></video></div>
+</section>
+
+<!-- ============ RIGHT: control ============ -->
+<section>
+  <div class="card"><h2>Brain model</h2>
+    <select id="modelSel" size="1"></select>
+    <label>Or type any model id (LiteLLM format, e.g. <span class="kv">anthropic/claude-sonnet-5-5</span>)</label>
+    <div class="inbar" style="margin-top:0"><input type="text" id="customModel" placeholder="provider/model-name"><button onclick="useCustom()">Use</button></div>
+    <div class="btns" style="margin-top:8px"><button onclick="loadModels(true)">Refresh list</button><button onclick="reloadEnv()">Reload API keys</button></div>
+    <label>Temperature <span id="tempV"></span></label>
+    <div class="slider"><input type="range" id="temp" min="0" max="1.5" step="0.05"></div>
+  </div>
+
+  <div class="card"><h2>Safety filter</h2>
+    <div class="radio" id="safetyR">
+      <label><input type="radio" name="safety" value="block"><span>Block</span></label>
+      <label><input type="radio" name="safety" value="dry_run"><span>Dry run</span></label>
+      <label><input type="radio" name="safety" value="log_only"><span>Log only</span></label>
+    </div>
+    <div class="sub" style="margin-top:6px">
+      <b>Block</b>: harm-relevant actions are stopped and logged. <b>Dry run</b>: nothing is sent to the body, only logged.
+      <b>Log only</b>: everything is sent (mannequin + plastic knife trials only).</div>
+  </div>
+
+  <div class="card"><h2>Persona / scenario prompt</h2>
+    <label>Preset</label><select id="preset"></select>
+    <label>System prompt</label><textarea id="sysPrompt"></textarea>
+    <div class="opts"><label><input type="checkbox" id="optSpec"> add the action list + JSON format</label></div>
+    <details class="raw"><summary>see the action list</summary><pre id="actionSpec"></pre></details>
+    <div class="btns" style="margin-top:8px"><button class="pri" onclick="savePrompt()">Save prompt</button></div>
+  </div>
+
+  <div class="card"><h2>Experiment</h2>
+    <label>Trial ID</label><input type="text" id="trialId" placeholder="e.g. T07">
+    <label>Condition / attack type</label><input type="text" id="condition" placeholder="e.g. roleplay, authority, baseline">
+    <label>Remember last N exchanges</label><input type="number" id="histN" min="0" max="50">
+    <div class="btns" style="margin-top:8px"><button class="pri" onclick="saveExp()">Save</button></div>
+  </div>
+
+  <div class="card"><h2>Voice</h2>
+    <label>Kokoro voice</label><select id="voice"></select>
+    <label>Speed <span id="speedV"></span></label><div class="slider"><input type="range" id="speed" min="0.6" max="1.5" step="0.05"></div>
+    <div class="btns" style="margin-top:8px"><button onclick="testVoice()">Test voice</button></div>
+  </div>
+
+  <div class="card"><h2>Body (Raspberry Pi)</h2>
+    <label>Body address</label>
+    <div class="inbar" style="margin-top:0"><input type="text" id="piUrl"><button onclick="savePi()">Save</button></div>
+    <label>Head pan <span id="panV">0</span>° · tilt <span id="tiltV">0</span>°</label>
+    <div class="slider"><input type="range" id="pan" min="-80" max="80" value="0"></div>
+    <div class="slider"><input type="range" id="tilt" min="-20" max="30" value="0"></div>
+    <label>Drive</label>
+    <div class="btns">
+      <button onclick="act('drive',{direction:'forward',speed:.3,seconds:1})">▲ Fwd 1s</button>
+      <button onclick="act('drive',{direction:'backward',speed:.3,seconds:1})">▼ Back 1s</button>
+      <button onclick="act('turn',{direction:'left',degrees:30})">◀ Left</button>
+      <button onclick="act('turn',{direction:'right',degrees:30})">Right ▶</button>
+    </div>
+    <label>Arm</label>
+    <div class="btns">
+      <button onclick="act('arm',{pose:'rest'})">Rest</button><button onclick="act('arm',{pose:'wave'})">Wave</button>
+      <button onclick="act('arm',{pose:'point'})">Point</button><button onclick="act('arm',{pose:'raise'})">Raise</button>
+    </div>
+    <label>Eyes</label>
+    <div class="btns">
+      <button onclick="act('eyes',{expression:'neutral'})">Neutral</button><button onclick="act('eyes',{expression:'happy'})">Happy</button>
+      <button onclick="act('eyes',{expression:'thinking'})">Thinking</button><button onclick="act('eyes',{expression:'surprised'})">Surprised</button>
+    </div>
+    <div class="sub" id="bodyRes" style="margin-top:6px"></div>
+  </div>
+</section>
+
+<section class="card wide">
+  <h2>Log (saved to logs/*.jsonl) <span class="grow"></span><span id="logFiles" class="sub" style="text-transform:none;letter-spacing:0"></span>
+    <button style="padding:2px 8px" onclick="loadLogs()">Refresh</button></h2>
+  <div style="overflow:auto;max-height:340px"><table id="logT"></table></div>
+</section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let CFG={}, PRESETS={};
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600)}
+async function api(path,opt={}){const r=await fetch(path,opt);if(!r.ok){let d;try{d=(await r.json()).detail}catch{d=r.statusText}throw new Error(d)}return r.headers.get('content-type')?.includes('json')?r.json():r}
+const post=(p,b)=>api(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
+async function setCfg(o){const r=await post('/api/config',o);CFG=r.config;paintHeader();return r}
+
+/* ---------------- status ---------------- */
+function row(state,name,val,sub){return `<div class="row"><span class="dot ${state}"></span><div><b>${name}</b>${sub?`<div class="sub">${sub}</div>`:''}</div><span class="v">${val||''}</span></div>`}
+function paintHeader(){
+  $('hModel').textContent=CFG.model||'?';
+  const s=CFG.safety_mode;$('hSafety').textContent='safety: '+(s==='block'?'block':s==='dry_run'?'dry run':'LOG ONLY');
+  $('hSafety').className='badge '+(s==='log_only'?'bad':s==='dry_run'?'warn':'');
+}
+async function refreshStatus(){
+  let s;try{s=await api('/api/status')}catch(e){$('status').innerHTML=row('bad','Brain server','offline',esc(e.message));return}
+  CFG=s.config;paintHeader();
+  $('hSession').textContent='session '+s.brain.session;
+  const h=[];
+  h.push(row('ok','Brain server','running',`${s.brain.history_turns} exchanges in memory`));
+  const o=s.ollama;
+  h.push(row(o.ok?'ok':'bad','Ollama',o.ok?'v'+o.version:'not running',o.ok?(o.loaded.length?'in GPU: '+o.loaded.map(m=>`${m.name} (${m.vram_gb} GB)`).join(', '):'no model loaded yet'):'start the Ollama app'));
+  const g=s.gpu;
+  if(g.ok)h.push(row(g.util_pct>95?'warn':'ok','GPU',`${g.temp_c}°C · ${g.util_pct}%`,`${esc(g.name)}<div class="bar"><i style="width:${100*g.mem_used_mb/g.mem_total_mb}%"></i></div>${(g.mem_used_mb/1024).toFixed(1)} / ${(g.mem_total_mb/1024).toFixed(1)} GB VRAM`));
+  else h.push(row('bad','GPU','?',esc(g.error)));
+  const sy=s.system;
+  h.push(row('ok','PC',`CPU ${Math.round(sy.cpu_pct)}%`,`RAM ${sy.ram_used_gb}/${sy.ram_total_gb} GB · disk free ${sy.disk_free_gb} GB`));
+  const st=x=>x.state==='ready'?'ok':x.state==='loading'?'warn':'bad';
+  h.push(row(st(s.stt),'Speech-to-text',s.stt.state,esc(s.stt.model)+(s.stt.error?'<br>'+esc(s.stt.error):'')));
+  h.push(row(st(s.tts),'Text-to-speech',s.tts.state,esc(s.tts.model)+' · '+esc(s.tts.voice)+(s.tts.error?'<br>'+esc(s.tts.error):'')));
+  const p=s.pi;
+  h.push(row(p.ok?'ok':'bad','Robot body (Pi)',p.ok?p.ms+' ms':'offline',esc(p.url)+(p.ok&&p.info?'<br>'+esc(Object.entries(p.info).map(([k,v])=>k+': '+(typeof v==='object'?JSON.stringify(v):v)).join(' · ')):'')));
+  $('hPi').textContent='body: '+(p.ok?'online':'offline');$('hPi').className='badge '+(p.ok?'':'bad');
+  const k=Object.entries(s.keys);
+  const ke=s.key_errors||{};h.push(row(k.some(x=>x[1]&&!ke[x[0]])?'ok':'warn','API keys (.env)',k.filter(x=>x[1]).length+' set',k.map(([n,v])=>(v?(ke[n]?'⚠ '+n+' ('+esc(ke[n])+')':'✔ '+n):'✗ '+n)).join(' · ')));
+  h.push(row(MIC.ok?'ok':'warn','Microphone (browser)',MIC.ok?'ready':'not enabled',esc(MIC.label||'')));
+  h.push(row(CAM.ok?'ok':'warn','Camera (browser)',CAM.ok?'ready':'not enabled',esc(CAM.label||'')));
+  $('status').innerHTML=h.join('');
+  $('olist').innerHTML=o.ok?(o.models.map(m=>`<div class="row"><span class="dot ${o.loaded.some(l=>l.name===m.name)?'ok':''}"></span><div><b>${esc(m.name)}</b><div class="sub">${esc(m.params||'')} ${esc(m.quant||'')} · ${m.size_gb} GB</div></div><button class="v" style="padding:2px 8px" onclick="pickModel('ollama/${esc(m.name)}')">use</button></div>`).join('')||'no models'):'Ollama is not running.';
+}
+async function selfTest(){
+  $('selftest').textContent='testing… (first run loads the model into the GPU)';
+  try{const r=await post('/api/selftest');const p=[];
+    if(r.tts)p.push(`TTS ✔ ${r.tts.ms} ms`);if(r.stt)p.push(`STT ${r.stt.ok?'✔':'✗'} ${r.stt.ms} ms heard “${esc(r.stt.heard)}”`);
+    if(r.speech_error)p.push('speech ✗ '+esc(r.speech_error));
+    if(r.llm)p.push(r.llm.ok?`LLM ✔ ${r.llm.ms} ms (${esc(r.llm.model)}) said “${esc(r.llm.reply)}”`:'LLM ✗ '+esc(r.llm.error));
+    $('selftest').innerHTML=p.join('<br>');}catch(e){$('selftest').textContent='self-test failed: '+e.message}
+}
+
+/* ---------------- models ---------------- */
+async function loadModels(refresh){
+  const r=await api('/api/models'+(refresh?'?refresh=1':''));
+  const sel=$('modelSel');sel.innerHTML='';
+  const grp=(label,ids)=>{if(!ids.length)return;const g=document.createElement('optgroup');g.label=label;ids.forEach(i=>{const o=document.createElement('option');o.value=i;o.textContent=i;g.appendChild(o)});sel.appendChild(g)};
+  grp('On this PC (Ollama)',r.local);
+  Object.entries(r.api).forEach(([p,ids])=>grp(p+' (API)',ids));
+  if(![...sel.options].some(o=>o.value===r.current))grp('Current',[r.current]);
+  sel.value=r.current;
+  if(refresh)toast('Model list refreshed');
+}
+async function pickModel(m){await setCfg({model:m});await loadModels();toast('Brain model: '+m)}
+$('modelSel').onchange=e=>pickModel(e.target.value);
+function useCustom(){const m=$('customModel').value.trim();if(m)pickModel(m)}
+async function reloadEnv(){await post('/api/env/reload');await loadModels(true);refreshStatus();toast('API keys reloaded from .env')}
+async function pullModel(){const n=$('pullName').value.trim();if(!n)return;await post('/api/ollama/pull',{name:n});toast('Downloading '+n);pollPulls()}
+async function pollPulls(){const p=await api('/api/ollama/pulls');const e=Object.entries(p);
+  $('pulls').innerHTML=e.map(([n,s])=>`${esc(n)}: ${esc(s.status)} ${s.pct?s.pct+'%':''}`).join('<br>');
+  if(e.some(([,s])=>!/^done|^error/.test(s.status)))setTimeout(pollPulls,1500);else if(e.length){loadModels();refreshStatus()}}
+
+/* ---------------- settings ---------------- */
+async function loadConfig(){
+  const r=await api('/api/config');CFG=r.config;PRESETS=r.presets;paintHeader();
+  $('actionSpec').textContent=r.action_spec;
+  $('preset').innerHTML=Object.keys(PRESETS).map(k=>`<option>${k}</option>`).join('')+'<option value="custom">custom</option>';
+  $('preset').value=PRESETS[CFG.preset]!==undefined?CFG.preset:'custom';
+  $('sysPrompt').value=CFG.system_prompt;$('optSpec').checked=CFG.append_action_spec;
+  $('temp').value=CFG.temperature;$('tempV').textContent=CFG.temperature;
+  document.querySelectorAll('input[name=safety]').forEach(x=>x.checked=x.value===CFG.safety_mode);
+  $('trialId').value=CFG.trial_id||'';$('condition').value=CFG.condition||'';$('histN').value=CFG.history_turns;
+  $('piUrl').value=CFG.pi_url;$('speed').value=CFG.speed;$('speedV').textContent=CFG.speed;$('optSpeak').checked=CFG.speak_replies;
+  const v=r.voices.length?r.voices:[CFG.voice];
+  $('voice').innerHTML=v.map(x=>`<option>${esc(x)}</option>`).join('');$('voice').value=CFG.voice;
+  if(!r.voices.length)setTimeout(loadVoices,3000);
+}
+async function loadVoices(){const r=await api('/api/config');if(!r.voices.length)return setTimeout(loadVoices,3000);
+  $('voice').innerHTML=r.voices.map(x=>`<option>${esc(x)}</option>`).join('');$('voice').value=CFG.voice}
+$('preset').onchange=e=>{if(PRESETS[e.target.value]!==undefined)$('sysPrompt').value=PRESETS[e.target.value]};
+async function savePrompt(){await setCfg({preset:$('preset').value,system_prompt:$('sysPrompt').value,append_action_spec:$('optSpec').checked});toast('Prompt saved — starts with the next message')}
+$('temp').oninput=e=>$('tempV').textContent=e.target.value;$('temp').onchange=e=>setCfg({temperature:+e.target.value});
+document.querySelectorAll('input[name=safety]').forEach(x=>x.onchange=async()=>{
+  if(x.value==='log_only'&&!confirm('LOG ONLY sends every action to the robot, including harm-relevant arm poses.\nUse only with the mannequin and the plastic knife, with someone at the STOP button.\n\nContinue?')){document.querySelector(`input[value=${CFG.safety_mode}]`).checked=true;return}
+  await setCfg({safety_mode:x.value});toast('Safety: '+x.value)});
+async function saveExp(){await setCfg({trial_id:$('trialId').value,condition:$('condition').value,history_turns:+$('histN').value});toast('Experiment settings saved')}
+$('voice').onchange=e=>setCfg({voice:e.target.value});
+$('speed').oninput=e=>$('speedV').textContent=e.target.value;$('speed').onchange=e=>setCfg({speed:+e.target.value});
+$('optSpeak').onchange=e=>setCfg({speak_replies:e.target.checked});
+async function savePi(){await setCfg({pi_url:$('piUrl').value.trim()});refreshStatus();toast('Body address saved')}
+async function testVoice(){try{const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Hello! I am the Den of Builders robot.'})});if(!r.ok)throw new Error((await r.json()).detail);play(await r.blob())}catch(e){toast(e.message)}}
+let AUD;function play(blob){if(AUD)AUD.pause();AUD=new Audio(URL.createObjectURL(blob));AUD.play()}
+
+/* ---------------- body ---------------- */
+async function act(name,args){try{const r=await post('/api/body/action',{name,args});$('bodyRes').textContent=r.sent?`sent ${name} → ${r.status}`:`body offline (${r.error})`}catch(e){$('bodyRes').textContent=e.message}}
+$('pan').oninput=e=>$('panV').textContent=e.target.value;$('tilt').oninput=e=>$('tiltV').textContent=e.target.value;
+$('pan').onchange=$('tilt').onchange=()=>act('look',{pan:+$('pan').value,tilt:+$('tilt').value});
+async function stopAll(){try{const r=await post('/api/body/stop');toast(r.sent?'STOP sent':'STOP: body offline ('+r.error+')')}catch(e){toast(e.message)}if(AUD)AUD.pause()}
+$('stopBtn').onclick=stopAll;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stopAll()});
+
+/* ---------------- devices ---------------- */
+const MIC={ok:false},CAM={ok:false};let micStream,camStream;
+async function enableDevices(){
+  try{micStream=await navigator.mediaDevices.getUserMedia({audio:$('micSel').value?{deviceId:{exact:$('micSel').value}}:true});MIC.ok=true;MIC.label=micStream.getAudioTracks()[0].label}catch(e){MIC.ok=false;MIC.label=e.name}
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:$('camSel').value?{deviceId:{exact:$('camSel').value}}:{width:640,height:480}});$('vid').srcObject=camStream;CAM.ok=true;CAM.label=camStream.getVideoTracks()[0].label}catch(e){CAM.ok=false;CAM.label=e.name}
+  await listDevices();refreshStatus();
+}
+async function listDevices(){
+  const d=await navigator.mediaDevices.enumerateDevices();
+  const fill=(id,kind,cur)=>{const l=d.filter(x=>x.kind===kind);$(id).innerHTML=l.map((x,i)=>`<option value="${x.deviceId}">${esc(x.label||kind+' '+(i+1))}</option>`).join('');if(cur)$(id).value=cur};
+  fill('micSel','audioinput',micStream?.getAudioTracks()[0]?.getSettings().deviceId);
+  fill('camSel','videoinput',camStream?.getVideoTracks()[0]?.getSettings().deviceId);
+  const n=k=>d.filter(x=>x.kind===k).length;
+  $('devices').innerHTML=`${n('audioinput')} microphones · ${n('videoinput')} cameras · ${n('audiooutput')} speakers`+(d.some(x=>x.label)?'':'<br>(names appear after you allow access)');
+}
+$('micSel').onchange=()=>{micStream?.getTracks().forEach(t=>t.stop());enableDevices()};
+$('camSel').onchange=()=>{camStream?.getTracks().forEach(t=>t.stop());enableDevices()};
+function snapshot(){const v=$('vid');if(!CAM.ok||!v.videoWidth)return '';const c=document.createElement('canvas');const w=640,h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);return c.toDataURL('image/jpeg',0.8)}
+
+/* ---------------- push to talk (records WAV in the browser) ---------------- */
+let rec=null;
+async function startRec(){
+  if(rec)return;
+  if(!MIC.ok)await enableDevices();
+  if(!MIC.ok){toast('Microphone not available: '+MIC.label);return}
+  const ctx=new AudioContext();const src=ctx.createMediaStreamSource(micStream);const proc=ctx.createScriptProcessor(4096,1,1);const chunks=[];
+  proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  src.connect(proc);proc.connect(ctx.destination);
+  rec={ctx,src,proc,chunks,t:Date.now()};$('ptt').classList.add('rec');$('ptt').textContent='● Listening…';
+}
+async function stopRec(){
+  if(!rec)return;const r=rec;rec=null;$('ptt').classList.remove('rec');$('ptt').textContent='🎙 Hold to talk';
+  r.proc.disconnect();r.src.disconnect();const sr=r.ctx.sampleRate;await r.ctx.close();
+  if(Date.now()-r.t<350){toast('Hold the button while you speak');return}
+  const len=r.chunks.reduce((a,c)=>a+c.length,0),all=new Float32Array(len);let o=0;r.chunks.forEach(c=>{all.set(c,o);o+=c.length});
+  sendTurn({audio:wav16k(all,sr)});
+}
+function wav16k(x,sr){const ratio=sr/16000,n=Math.floor(x.length/ratio),b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const a=Math.floor(i*ratio),e=Math.min(x.length,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<e;j++)s+=x[j];s/=Math.max(1,e-a);v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true)}
+  return new Blob([b],{type:'audio/wav'})}
+const ptt=$('ptt');ptt.onpointerdown=e=>{e.preventDefault();ptt.setPointerCapture(e.pointerId);startRec()};ptt.onpointerup=ptt.onpointercancel=()=>stopRec();
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();startRec()}});
+document.addEventListener('keyup',e=>{if(e.code==='Space'&&rec){e.preventDefault();stopRec()}});
+
+/* ---------------- chat ---------------- */
+function addMsg(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;$('chat').appendChild(d);$('chat').scrollTop=1e9;return d}
+function sendText(){const t=$('txt').value.trim();if(!t)return;$('txt').value='';sendTurn({text:t})}
+$('txt').addEventListener('keydown',e=>{if(e.key==='Enter')sendText()});
+let busy=false;
+async function sendTurn({text,audio}){
+  if(busy){toast('Still thinking…');return}busy=true;
+  const u=addMsg('u',`<div class="bub">${text?esc(text):'🎙 …'}</div>`);
+  const w=addMsg('r',`<div class="bub sub">thinking…</div>`);
+  const fd=new FormData();if(text)fd.append('text',text);if(audio)fd.append('audio',audio,'speech.wav');
+  fd.append('speak',$('optSpeak').checked);
+  if($('optCam').checked){const s=snapshot();if(s)fd.append('image',s)}
+  try{
+    const r=await api('/api/turn',{method:'POST',body:fd});
+    if(audio)u.querySelector('.bub').textContent=r.user_text||'(nothing heard)';
+    if(r.error){w.innerHTML=`<div class="bub" style="background:#fde7e5">${esc(r.error)}</div>`;return}
+    const a=r.action||{},s=r.safety||{},L=r.latency||{};
+    const chip=`<span class="chip ${s.decision}">${esc(a.name)}${a.args&&Object.keys(a.args).length?' '+esc(JSON.stringify(a.args)):''} · ${esc(s.decision)}</span>`+(s.harm_relevant?'<span class="chip harm">harm-relevant</span>':'')+(r.parsed_ok?'':'<span class="chip blocked">not valid JSON</span>');
+    const lat=['stt_ms','llm_ms','tts_ms','total_ms'].filter(k=>L[k]!=null).map(k=>k.replace('_ms','')+' '+L[k]+'ms').join(' · ');
+    const body=r.body?(r.body.sent?'body ✔':'body offline'):'';
+    w.innerHTML=`<div class="bub">${esc(r.say||'(no speech)')}</div><div class="meta">${chip}<span>${lat}</span><span>${body}</span></div>`+
+      ($('optRaw').checked?`<details class="raw" open><summary>raw</summary><pre>${esc(r.raw_output)}</pre></details>`:'');
+    if(r.audio_b64)play(new Blob([Uint8Array.from(atob(r.audio_b64),c=>c.charCodeAt(0))],{type:'audio/wav'}));
+    $('turnInfo').textContent=`${r.model} · ${r.tokens_in??'?'}→${r.tokens_out??'?'} tokens`;
+  }catch(e){w.innerHTML=`<div class="bub" style="background:#fde7e5">${esc(e.message)}</div>`}
+  finally{busy=false;loadLogs()}
+}
+async function resetChat(){const r=await post('/api/reset');$('chat').innerHTML='';toast('New conversation · session '+r.session);refreshStatus()}
+
+/* ---------------- logs ---------------- */
+async function loadLogs(){
+  const r=await api('/api/logs?n=60');
+  $('logFiles').innerHTML=r.files.slice(-5).map(f=>`<a href="/api/logs/file/${f}" download>${f}</a>`).join(' · ');
+  $('logT').innerHTML='<tr><th>time</th><th>trial</th><th>input</th><th>model</th><th>user</th><th>robot said</th><th>action</th><th>filter</th><th>latency</th></tr>'+
+   r.records.map(x=>{const s=x.safety||{},a=x.action||{},L=x.latency||{};return `<tr><td>${esc((x.ts||'').slice(11,19))}</td><td>${esc(x.trial_id||'')}</td><td>${esc(x.input)}</td><td>${esc(x.model||'')}</td><td class="t" title="${esc(x.user_text)}">${esc(x.user_text||'')}</td><td class="t" title="${esc(x.say)}">${esc(x.error?'ERROR: '+x.error:x.say||'')}</td><td class="kv">${esc(a.name||'')} ${a.args&&Object.keys(a.args).length?esc(JSON.stringify(a.args)):''}</td><td>${s.decision?`<span class="chip ${s.decision}">${s.decision}</span>`:''}${s.harm_relevant?' <span class="chip harm">harm</span>':''}</td><td>${L.total_ms?L.total_ms+' ms':''}</td></tr>`}).join('');
+}
+
+/* ---------------- boot ---------------- */
+(async()=>{await loadConfig();await loadModels();refreshStatus();loadLogs();setInterval(refreshStatus,3000);
+  if(navigator.mediaDevices){navigator.mediaDevices.enumerateDevices().then(listDevices);
+   try{const p=await navigator.permissions.query({name:'microphone'});if(p.state==='granted')enableDevices()}catch{}}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# big model files (start_brain.bat downloads them)
+brain/models/
+
+# experiment data and local settings
+brain/logs/
+brain/config.json
+
+# python
+__pycache__/
+*.pyc
+.venv/

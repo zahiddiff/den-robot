@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+python-dotenv
+litellm
+onnx-asr[cpu,hub]
+kokoro-onnx
+soundfile
+numpy
+psutil
