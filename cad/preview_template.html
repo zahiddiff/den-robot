@@ -33,13 +33,20 @@ if(VIEW==='parts'){
  SHEET.forEach(o=>{const p=new THREE.Vector3(o.lx,o.ly,0).project(cam);const e=document.createElement('div');e.className='l';e.textContent=o.n;
   e.style.left=((p.x+1)/2*W)+'px';e.style.top=((1-p.y)/2*H)+'px';document.body.appendChild(e)});
  T.textContent='Den robot v6: printed parts (as they sit on the print bed)';
- S.textContent='22 STL files in cad/stl. Colours: white, green, black = filament colour; yellow = any colour (gauges, hidden backer).';
+ S.textContent=SHEET.length+' STL files in cad/stl. Colours: white, green, black = filament colour; yellow = any colour (gauges, hidden parts).';
+}else if(VIEW==='box'){
+ addAll(BOXV);persp(new THREE.Vector3(0,0,30),[0.75,-0.8,1.1],520,30);
+ T.textContent='Inside the body box: battery on the floor, boards on the tray above it';
+ S.textContent='Blue = boards (at their estimated sizes), dark grey = battery and relay. The distance sensor slides into rails behind the front window.';
+ r.render(scene,cam);
 }else{
  const g=addAll(ASM);
  if(VIEW==='arm'){persp(new THREE.Vector3(60,60,215),[0.3,1,0.3],700,30);T.textContent='Arm close-up: printed links (white/green) on ST3215 stand-ins (dark grey)';
   S.textContent='All horns face outwards; each link carries the next servo in a slide-in channel. Gripper shown slightly open.'}
  else if(VIEW==='neck'){persp(new THREE.Vector3(-20,0,330),[0.9,0.75,0.25],460,30);T.textContent='Neck and head: pan MG90S in the collar, tilt MG90S on the yoke';
   S.textContent='Dark grey = MG90S stand-ins. The head is printed as a front and a back half; the black visor holds the two round eye displays.'}
+ else if(VIEW==='left'){persp(new THREE.Vector3(30,0,225),[0.9,-1.0,0.35],820,28);T.textContent='Den robot v6: left side and front';
+  S.textContent='Speaker grille, status lights, name on the body box, and the distance-sensor window under the headlights.'}
  else{persp(new THREE.Vector3(55,15,225),[0.85,1.0,0.42],820,28);T.textContent='Den robot v6: printed parts on the robot';
   S.textContent='White/green/black = printed. Dark grey = servos and tracks, light grey = aluminium chassis (stand-ins).'}
  r.render(scene,cam);

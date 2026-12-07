@@ -2,14 +2,14 @@
 
 ![Printed parts on the robot](../docs/parts_assembly.png)
 
-All 22 STL files are in [`stl/`](stl/), already turned the right way up for printing, in one folder per filament colour:
+All 23 STL files are in [`stl/`](stl/), already turned the right way up for printing, in one folder per filament colour:
 
 | Folder | Parts | Filament |
 |---|---|---|
 | [`stl/white/`](stl/white/) | 8 parts: body box, torso shell and back, head front and back, mic cap, upper arm, forearm | White, about 0.55 kg |
 | [`stl/green/`](stl/green/) | 9 files: lid, shoulder mount, wrist/gripper, moving jaw, neck parts, side cap, ears (`head_ear_x2` means print 2) | Green, about 0.2 kg |
 | [`stl/black/`](stl/black/) | Visor | Black, about 10 g |
-| [`stl/any_colour/`](stl/any_colour/) | The 2 gauges, the shoulder backer (hidden inside) and the antenna | Leftover filament |
+| [`stl/any_colour/`](stl/any_colour/) | The 2 gauges, the board tray and the shoulder backer (both hidden inside), and the antenna | Leftover filament |
 
 They come from one parametric script, [`den_parts.py`](den_parts.py). No part has been test-printed yet.
 
@@ -18,7 +18,19 @@ They come from one parametric script, [`den_parts.py`](den_parts.py). No part ha
 | Whole robot | [parts_assembly.png](../docs/parts_assembly.png) |
 | Arm close-up | [parts_arm.png](../docs/parts_arm.png) |
 | Neck and head | [parts_neck.png](../docs/parts_neck.png) |
+| Left side and front | [parts_left.png](../docs/parts_left.png) |
+| Inside the body box (battery, board tray, distance sensor) | [parts_box.png](../docs/parts_box.png) |
 | Every part as it sits on the bed | [parts_parts.png](../docs/parts_parts.png) |
+
+## Finish
+
+The script gives every part the same finish, so the robot looks like one product:
+- **Edges:** the top edges (as printed) are rounded by 0.8 mm and the bottom edge gets a 0.4 mm chamfer, which also stops the first layer bulging ("elephant's foot"). Neither adds overhangs.
+- **Shapes:** the torso front and both head halves have rounded faces (5 mm and 4 mm). The body box has a chamfered bottom edge.
+- **Details:** a round hexagonal speaker grille with a shallow ring around it, bezels round the status lights and headlights, side vents set into recessed panels, and a recessed window for the distance sensor.
+- **Name:** "DEN OF BUILDERS" is set 0.7 mm into the left side of the body box and the outside of the torso back (the `LABEL` parameter).
+
+For the conference, print the white parts at 0.16 mm layers if you have time, and sand the bed-side edges lightly.
 
 ## Print the two gauges first
 
@@ -46,7 +58,9 @@ cd cad
 
 The venv is kept under your home folder because a long project path breaks the CAD library's DLLs on Windows.
 
-To see the robot, open `preview.html` and add one of these to the address: `?view=assembly`, `?view=arm`, `?view=neck` or `?view=parts`.
+To see the robot, open `preview.html` and add one of these to the address: `?view=assembly`, `?view=left`, `?view=box`, `?view=arm`, `?view=neck` or `?view=parts`.
+
+The script also cleans each STL (it merges duplicate points and removes zero-size triangles) and prints `watertight=True` for each part. It needs `trimesh` for that.
 
 ## What to print
 
@@ -64,6 +78,7 @@ Use PETG, 0.2 mm layers, 4 walls, and 25 % infill (40 % for the arm parts). The 
 | arm_jaw_moving | 1 | green | 84 × 28 × 6 | no | |
 | body_box | 1 | white | 210 × 130 × 64 | no | Needs a bed of at least 220 mm |
 | body_lid | 1 | green | 210 × 130 × 5 | no | Prints upside down (locating lip on top) |
+| body_tray | 1 | any | 184 × 108 × 9 | no | Hidden in the box. Print it after measuring your boards (see below) |
 | torso_shell | 1 | white | 120 × 120 × 100 | no | Front face on the bed. About 5 h. |
 | torso_back | 1 | white | 120 × 120 × 10 | no | |
 | torso_side_cap | 1 | green | 52 × 52 × 5 | no | Glue on the left side |
@@ -83,7 +98,7 @@ About 0.8 kg in all: roughly 0.55 kg white, 0.2 kg green and 10 g black.
 
 | What | Qty | Where |
 |---|---:|---|
-| M3 heat-set inserts (M3 × 5 × 4) | ~20 | Lid corners (4), torso back (4), head halves (4), head pivot (1), spares |
+| M3 heat-set inserts (M3 × 5 × 4) | ~24 | Lid corners (4), tray posts (4), torso back (4), head halves (4), head pivot (1), spares |
 | M3 × 35 bolt + nut | 4 | Stop bolt across the front of each ST3215 channel. Bought as a separate 20-piece M3×35 pack (see the build guide); an M3 threaded rod also works. |
 | M3 × 10 bolt | 16 | Pads to the ST3215 metal horns (4 per joint). CHECK: the horn holes must be threaded M3. |
 | M3 × 16 bolt + nut | 4 | Shoulder flange, through the torso wall and the backer |
@@ -93,6 +108,9 @@ About 0.8 kg in all: roughly 0.55 kg white, 0.2 kg green and 10 g black.
 | M3 × 8 bolt (+ nut) | ~17 | Lid (4), torso back (4), head plate (2), mic cap (3), body box to the chassis (4) |
 | M3 × 12 bolt | 1 | Tilt pivot (in the insert) |
 | M2.5 self-tapping screw | 4 | Pi 4 on the standoffs |
+| M2.5 × 6 self-tapping screw | 4 | Servo bus adapter on its tray posts |
+| M3 × 8 bolt | 4 | body_tray onto the posts in the box |
+| Small zip ties (2.5 mm) | ~10 | Battery (2), relay (2), boards on the tray (5), amplifier (1) |
 | Small screws that come with the MG90S | — | Horns to the yoke and the head plate, ears to the collar and the yoke |
 
 ## How the parts fit together
@@ -126,11 +144,16 @@ About 0.8 kg in all: roughly 0.55 kg white, 0.2 kg green and 10 g black.
 
 **Body**
 - `body_box` bolts to the TP101 deck through the floor slots. The deck's hole pattern is not known yet, so drill the deck if needed.
+- The battery lies on the box floor, held by zip ties. The relay is strapped beside it.
+- `body_tray` sits on four posts 40 mm above the floor (`TRAY_Z`), over the battery. It carries the motor driver, the servo bus adapter, both converters, the PCA9685 and the gyro. The big slot in the middle lets the battery leads and the cables to the torso through.
+- The VL53L0X distance sensor slides down into two rails behind the small window under the headlights.
+- The PAM8406 amplifier sits in a cradle on the inside of `torso_back`, above the vents.
 - The torso bolts to `body_lid`, and the lid screws into the box.
 
 ## Known limits
 
 - The sizes marked CHECK are estimates. The gauges are there to catch them.
-- The torso's speaker grille and recess (`SPK_D`) are drawn for a 40 mm speaker, but the speakers ordered are 2" (52 mm). Measure one and change `SPK_D` (and check its depth fits) before printing `torso_shell`.
+- **Board mounts.** Only the servo bus adapter has a published hole pattern (37 × 28 mm, M2.5), so it is the only board on screw posts. The other boards (motor driver, converters, PCA9685, gyro, amplifier, distance sensor) sit in cradles sized from their listings, held by a zip tie. When your boards arrive, measure each one and its mounting holes, put them in the `BOARDS` table in `den_parts.py`, and the script gives that board screw posts instead of a cradle. The tray and torso back are quick prints, so do this before printing them.
+- The torso's speaker recess (`SPK_D` = 53 mm) is sized for the 2" speakers ordered. Measure one before printing `torso_shell`, and check its depth fits. The speaker is glued in; there are no screw points for it yet.
 - These items aren't modelled: the exact mounting of the TP101 deck, the XVF3800 case (`MIC_D` = 70 mm is a guess) and the GC9A01 board outline. Measure them and adjust the script.
 - In this assembly the head sits about 2 cm higher than in the concept model, and the antenna tip is at about 45 cm.

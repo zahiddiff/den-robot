@@ -6,7 +6,7 @@ This guide covers the tank-track robot (design v6): what to buy for each part of
 
 - Prices were checked on AliExpress (ko.aliexpress.com) and Coupang on **7 Dec 2026**. They change often, so treat them as a guide.
 - Nothing on this list has been bought yet, apart from the parts marked **Already owned** or **Already ordered**.
-- **The 3D-print files are in [`cad/`](../cad/)** (22 STLs). They haven't been test-printed yet, and a few servo sizes are estimates. Print the two gauges first (see [cad/README.md](../cad/README.md)).
+- **The 3D-print files are in [`cad/`](../cad/)** (23 STLs). They haven't been test-printed yet, and a few servo and board sizes are estimates. Print the two gauges first (see [cad/README.md](../cad/README.md)).
 
 Sizes: [robot_v6_sizes.png](robot_v6_sizes.png). Model: [src/robot_v6.html](src/robot_v6.html).
 
@@ -23,7 +23,8 @@ Sizes: [robot_v6_sizes.png](robot_v6_sizes.png). Model: [src/robot_v6.html](src/
 | 5. Legs (tracks base) | 32,330 |
 | 6. Power and wiring | 102,895 |
 | 7. Printing and small parts | ~39,220 |
-| **Total** | **~₩276,000** |
+| 8. Sensors | 2,923 |
+| **Total** | **~₩279,000** |
 
 You already have the Raspberry Pi 4, the microSD card and the PC, and you've already ordered the mic array, both eye displays, the camera, the neck servos and their PCA9685 driver, the amplifier and the speakers. None of these are counted.
 
@@ -67,7 +68,7 @@ The neck is a small pan-tilt joint with two hobby servos, driven by a PCA9685 bo
 
 ## 4. Body / torso
 
-The torso holds the Pi 4, the speaker and the amplifier. The body box under it holds the battery, the motor driver and the servo bus board.
+The torso holds the Pi 4, the speaker and the amplifier. The body box under it holds the battery and relay on its floor, and the motor driver, servo bus board, both converters, the PCA9685 and the gyro on a tray above them.
 
 | Part | Qty | Price (₩) | Link | Notes |
 |---|---:|---:|---|---|
@@ -146,7 +147,22 @@ Other rules:
 | Wire (18 AWG for power, Dupont jumpers), heat-shrink, resistors | — | ~5,000 | — | My estimate; you may already have these. |
 | **Subtotal** | | **~39,220** | | |
 
-**Parts to print.** There are 22 STL files in [`cad/stl/`](../cad/stl/), sorted into `white/`, `green/`, `black/` and `any_colour/` folders: about 0.55 kg white, 0.2 kg green and 10 g black (the visor). The full list, print settings and screw list are in [cad/README.md](../cad/README.md).
+## 8. Sensors
+
+The camera and the mic array are the robot's eyes and ears. Two small sensors add what they can't do:
+
+| Part | Qty | Price (₩) | Link | Notes |
+|---|---:|---:|---|---|
+| MPU-6050 gyro (GY-521) | 1 | 1,475 | [AliExpress](https://ko.aliexpress.com/item/1005010057794277.html) | Choose **1PCS**. Measures how far the robot has turned, so a turn toward a voice stops at the right angle. The track motors can't tell how far they've turned. Sits on the board tray in the body box. |
+| VL53L0X laser distance sensor | 1 | 1,448 | [AliExpress](https://ko.aliexpress.com/item/1005008093343774.html) | Looks forward through the small window in the front of the body box. The robot stops about 60 cm from a person or a wall. |
+| **Subtotal** | | **2,923** | | |
+
+These need no extra parts, only software:
+- **Person detection:** the camera picture goes to the PC, where MediaPipe or YOLO finds the person.
+- **Voice direction:** the XVF3800 reports which way a voice came from, so the robot knows which way to turn.
+
+
+**Parts to print.** There are 23 STL files in [`cad/stl/`](../cad/stl/), sorted into `white/`, `green/`, `black/` and `any_colour/` folders: about 0.55 kg white, 0.2 kg green and 10 g black (the visor). The full list, print settings and screw list are in [cad/README.md](../cad/README.md).
 
 ![Printed parts on the robot](parts_assembly.png)
 
@@ -154,13 +170,18 @@ Other rules:
 |---|---|
 | Test first | gauge_st3215, gauge_mg90s |
 | Arm | arm_shoulder_mount, arm_shoulder_backer, arm_upper, arm_fore, arm_wrist_gripper (fixed jaw with the knife groove), arm_jaw_moving |
-| Body | body_box, body_lid |
-| Torso | torso_shell, torso_back (e-stop and Pi), torso_side_cap |
+| Body | body_box, body_lid, body_tray (holds the boards above the battery) |
+| Torso | torso_shell, torso_back (e-stop, Pi and amplifier), torso_side_cap |
 | Neck | neck_collar, neck_yoke, neck_head_plate |
 | Head | head_front, head_back, head_visor (black), head_ear ×2, head_mic_cap, head_antenna |
 
 Extra hardware for the prints:
-- About 20 M3 heat-set inserts and the 4 × M3×35 stop bolts. Both are now in the section 7 table above.
+- About 24 M3 heat-set inserts and the 4 × M3×35 stop bolts. Both are in the section 7 table above.
+- A few small zip ties for the boards on the tray, the relay and the amplifier.
+
+**How the parts look.** Every part has softly rounded top edges and a small chamfer on the bottom edge, so prints look finished and don't get an "elephant's foot". The torso front and both head halves have rounded faces, the speaker sits behind a round hexagonal grille, the status lights and headlights have small bezels, the side vents sit in recessed panels, and "DEN OF BUILDERS" is set into the left side of the body box and the torso back.
+
+![Inside the body box](parts_box.png)
 - A little black filament for the visor, or paint a white one black.
 
 ---
@@ -194,7 +215,9 @@ Extra hardware for the prints:
 | GC9A01 eyes: SDA (MOSI) / SCL (SCLK) | GPIO10 / GPIO11 (both displays share these) |
 | GC9A01 CS: left eye / right eye | GPIO8 (CE0) / GPIO7 (CE1) |
 | GC9A01 DC / RST / BL | GPIO25 / GPIO27 / GPIO22 (both share these; VCC → 3.3V) |
-| PCA9685 SDA / SCL | GPIO2 / GPIO3 (VCC → 3.3V; V+ ← 6 V buck) |
+| PCA9685 SDA / SCL | GPIO2 / GPIO3 (VCC → 3.3V; V+ ← 6 V buck). I2C address 0x40 |
+| MPU-6050 gyro SDA / SCL | GPIO2 / GPIO3, shared with the PCA9685 (VCC → 3.3V). Address 0x68 |
+| VL53L0X distance SDA / SCL | GPIO2 / GPIO3, shared (VCC → 3.3V). Address 0x29 |
 | Neck servos | PCA9685 channel 0 = pan, channel 1 = tilt |
 | Antenna RGB LED R / G / B | GPIO16 / GPIO26 / GPIO23 (each through a 220 Ω resistor) |
 | Front lights | GPIO24 (2 LEDs, each through its own 330 Ω resistor) |
@@ -230,12 +253,15 @@ Pi ──USB──► XVF3800 ──3.5 mm out──► PAM8406 (L in + GND) ─
 1. Build the TP101 kit following its own instructions: motors, drive sprockets, idler wheels, then the tracks.
 2. Before fitting the tracks, check each motor turns freely by touching it briefly to the battery.
 3. Bolt `body_box` onto the chassis deck through the floor slots. Drill the deck if no holes line up.
+4. Slide the VL53L0X distance sensor down into the rails behind the small front window, with its sensor chip facing out.
 
 ### Step 3: Power wiring (battery disconnected)
-1. Mount the fuse lead, relay, bucks and ZK-5AD inside the body box. Wire them as shown in the power diagram.
-2. **Set the bucks.** Connect the battery to the bucks only, adjust them with a multimeter (5.2 V and 6.0 V), then disconnect.
-3. Mount the e-stop on the torso back. Run its two wires down to the relay coil.
-4. Test: connect the battery and measure 12 V on the "motion" line. Press the e-stop: it should read 0 V. Release it: 12 V again.
+1. Strap the battery to the box floor (zip ties through the centre slots) and the relay beside it (the two slot pairs next to the battery).
+2. Fit the boards on `body_tray`: the servo bus adapter on its 4 posts (M2.5 × 6 self-tapping screws), and the motor driver, both bucks, the PCA9685 and the gyro into their cradles, each held by a zip tie through the slots beside it. Then screw the tray onto the four posts in the box (4 × M3×8 into inserts).
+3. Wire them as shown in the power diagram.
+4. **Set the bucks.** Connect the battery to the bucks only, adjust them with a multimeter (5.2 V and 6.0 V), then disconnect.
+5. Mount the e-stop on the torso back. Run its two wires down to the relay coil.
+6. Test: connect the battery and measure 12 V on the "motion" line. Press the e-stop: it should read 0 V. Release it: 12 V again.
 
 ### Step 4: Tracks
 1. Wire the left motor to ZK-5AD output A and the right motor to output B.
@@ -265,9 +291,10 @@ Pi ──USB──► XVF3800 ──3.5 mm out──► PAM8406 (L in + GND) ─
 10. Route the display, camera and USB cables down through the neck, leaving enough slack for the full pan and tilt.
 
 ### Step 7: Torso
-1. Mount the Pi on standoffs and the speaker behind a grille. Fit the amp next to the Pi, with its volume knob reachable. Resize the grille for the 52 mm speaker before printing the torso.
-2. Plug in the USB devices (bus adapter, mic) and the camera ribbon.
-3. Close the torso.
+1. Screw the Pi onto the standoffs on `torso_back` (4 × M2.5 self-tapping), and zip-tie the PAM8406 amplifier into its cradle above the vents.
+2. Glue the speaker into the round recess behind the front grille with a ring of hot glue or silicone around its rim. Check `SPK_D` against your speaker before printing the torso.
+3. Plug in the USB devices (bus adapter, mic) and the camera ribbon.
+4. Close the torso.
 
 ### Step 8: Software
 1. On the Pi, install the body server (`pi_body/`). It still has to be rewritten for v6: track motors via gpiozero, the ST3215 arm via the bus, and the neck via the PCA9685.

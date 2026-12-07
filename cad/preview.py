@@ -64,6 +64,7 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
 
     bz = 66.0
     add(Pos(5, 0, bz) * D.body_box(), WHITE, "body_box")
+    add(Pos(5, 0, bz + D.TRAY_Z) * D.body_tray(), COLOUR["any"], "body_tray")
     add(Pos(5, 0, bz + D.BOX_H) * D.body_lid(), GREEN, "body_lid")
     tx, tz = -25.0 + 5, bz + D.BOX_H + 3 + D.TOR_H / 2
     add(Pos(tx, 0, tz) * D.torso_shell(), WHITE, "torso_shell")
@@ -140,6 +141,22 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
     return items
 
 
+def boxview():
+    """Open body box: battery on the floor, boards on the tray, distance sensor
+    behind the front window. Blue = boards (stand-ins at their CHECK sizes)."""
+    BLUE = "#3d6fb6"
+    out = [(D.body_box(), WHITE, "body_box"), (Pos(0, 0, D.TRAY_Z) * D.body_tray(), COLOUR["any"], "body_tray")]
+    out.append((Pos(0, 0, 3) * Box(155, 48, 30, align=(Align.CENTER, Align.CENTER, Align.MIN)), DARK, "battery"))
+    for name, (L, W, holes, pilot, (x, y)) in D.BOARDS.items():
+        z = D.TRAY_Z + 2.5 + (4.0 if holes else 2.5)
+        out.append((Pos(x, y, z) * Box(L, W, 1.6, align=(Align.CENTER, Align.CENTER, Align.MIN)), BLUE, name))
+    bw, bh = D.VL53_BOARD
+    xi = D.BOX_L / 2 - 2.5
+    out.append((Pos(xi - 1.0 - 0.8, 0, D.VL53_Z) * Box(1.6, bw, bh), BLUE, "vl53l0x"))
+    out.append((Pos(0, 43, 3) * Box(28, 28, 26, align=(Align.CENTER, Align.CENTER, Align.MIN)), DARK, "relay"))
+    return out
+
+
 def sheet():
     """Every part as printed (turned the way it goes on the bed), in rows."""
     out, x, y, rowd, rowh = [], 0.0, 0.0, 0.0, 0.0
@@ -161,8 +178,9 @@ def sheet():
 def main():
     asm = [{"c": c, "n": n, "m": mesh(s)} for s, c, n in assembly()]
     sh = [{"c": c, "n": n, "m": mesh(s), "lx": lx, "ly": ly} for s, c, n, (lx, ly) in sheet()]
+    bx = [{"c": c, "n": n, "m": mesh(s)} for s, c, n in boxview()]
     tpl = (HERE / "preview_template.html").read_text(encoding="utf-8")
-    html = tpl.replace("/*DATA*/", "const ASM=" + json.dumps(asm) + ";\nconst SHEET=" + json.dumps(sh) + ";")
+    html = tpl.replace("/*DATA*/", "const ASM=" + json.dumps(asm) + ";\nconst SHEET=" + json.dumps(sh) + ";" + "const BOXV=" + json.dumps(bx) + ";")
     (HERE / "preview.html").write_text(html, encoding="utf-8")
     print("wrote", HERE / "preview.html", f"{len(html) / 1e6:.1f} MB")
 

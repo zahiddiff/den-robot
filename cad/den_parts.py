@@ -14,7 +14,8 @@ each function says how it sits in the robot.
 import sys
 from pathlib import Path
 from build123d import (Box, Cylinder, Pos, Rot, RectangleRounded, Circle,
-                       extrude, export_stl, Align, Part)
+                       SlotOverall, Text, Plane, Location, Axis, extrude,
+                       fillet, chamfer, mirror, export_stl, Align, Part)
 
 # ============================== PARAMETERS ==============================
 CLR = 0.3            # print clearance around bought parts (each side)
@@ -63,9 +64,34 @@ EYE_DY = 21.5        # eye centre from head centre line
 CAM_LENS = 9.0       # lens hole for the OV5647
 CAM_BOARD = (25.5, 24.5)   # pocket for the camera board
 MIC_D = 70.0         # CHECK outside diameter of the XVF3800 board / case
-SPK_D = 40.6         # CHECK: drawn for a 40 mm speaker; the speakers ordered are 2" (52 mm), so measure and change
+SPK_D = 53.0         # CHECK outer diameter of the 2" (52 mm) speaker; measure yours
 ESTOP_D = 22.5       # 22 mm e-stop button
 PI_HOLES = (58.0, 49.0)    # Raspberry Pi 4 mounting holes
+
+# Board tray in the body box (above the battery). Boards whose mounting holes
+# are known get screw posts; the others get a cradle (corner stops + a zip-tie
+# slot) until you measure them. To give a board posts, put its hole centres
+# (relative to the board centre) in "holes".
+#   name: (board L, board W, holes, pilot hole, centre on the tray (x, y))
+TRAY_Z = 40.0        # CHECK underside of the tray above the box floor; the battery must fit under it
+BOARDS = {
+    # Waveshare Bus Servo Adapter (A): 42 x 33, M2.5 holes 37 x 28 apart (Waveshare spec)
+    "servo_bus": (33.0, 42.0, [(sx * 14.0, sy * 18.5) for sx in (-1, 1) for sy in (-1, 1)], M25_PILOT, (58.0, 25.0)),
+    # ZK-5AD motor driver. CHECK size; it has a single hole, so a cradle is used
+    "motor_driver": (45.0, 32.0, [], 0, (58.0, -26.0)),
+    # PCA9685 servo driver (neck). CHECK size (clones differ)
+    "pca9685": (62.5, 25.4, [], 0, (5.0, 36.0)),
+    # XL4015 converters (5.2 V for the Pi, 6.0 V for the neck). CHECK size
+    "buck_5v": (51.0, 26.3, [], 0, (-62.0, -30.0)),
+    "buck_6v": (51.0, 26.3, [], 0, (-62.0, 30.0)),
+    # MPU-6050 (GY-521) gyro, near the turning centre. CHECK size
+    "gyro": (21.2, 16.4, [], 0, (5.0, -36.0)),
+}
+TRAY_POSTS = ((-62.0, -50.0), (-62.0, 50.0), (62.0, -50.0), (62.0, 50.0))
+VL53_BOARD = (25.0, 10.7)   # CHECK VL53L0X board (wide x tall); it slides into rails behind the front window
+VL53_Z = 26.0               # window centre above the box bottom
+PAM_BOARD = (24.0, 23.0)    # CHECK PAM8406 amplifier board; sits in a cradle inside torso_back
+LABEL = "DEN OF BUILDERS"   # debossed on the body box side and the torso back
 
 OUT = Path(__file__).resolve().parent / "stl"
 # ========================================================================
@@ -110,6 +136,62 @@ def slot(x1, y1, x2, y2, w, h, z0=0):
     a = math.degrees(math.atan2(dy, dx))
     s = Pos((x1 + x2) / 2, (y1 + y2) / 2, z0) * Rot(0, 0, a) * Box(L, w, h, align=(Align.CENTER, Align.CENTER, Align.MIN))
     return s + cyl(w / 2, h, x1, y1, z0) + cyl(w / 2, h, x2, y2, z0)
+
+
+def stadium_y(length, width, depth, cx=0, cy=0, cz=0):
+    """Vertical rounded slot (long in Z) cut through a wall that faces Y."""
+    sk = SlotOverall(length, width, rotation=90)
+    return Pos(cx, cy, cz) * Rot(90, 0, 0) * extrude(sk, amount=depth / 2, both=True)
+
+
+def deboss_y(text, size, x, z, y_face, depth=0.7, outward=-1):
+    """Text cut into a wall whose outer face is at Y = y_face and faces
+    outward (-1 = faces -Y). Reads normally from outside."""
+    pl = Plane(origin=(x, y_face - outward * depth, z), x_dir=(-outward, 0, 0), z_dir=(0, outward, 0))
+    return Location(pl) * extrude(Text(text, font_size=size, font="Arial"), amount=depth + 0.5)
+
+
+def deboss_bottom(text, size, x, y, depth=0.6):
+    """Text cut into the bottom face (Z = 0) of a plate, reading correctly
+    when the plate is seen from below (the bottom is its outside face)."""
+    t = mirror(extrude(Text(text, font_size=size, font="Arial"), amount=depth + 0.5), Plane.YZ)
+    return Pos(x, y, -0.5) * t
+
+
+def try_fillet(part, edges, radii):
+    """Fillet if OpenCascade manages it; otherwise return the part unchanged."""
+    for r in radii:
+        try:
+            q = fillet(edges, r)
+            if q.is_valid and abs(q.volume - part.volume) < 0.05 * part.volume:
+                return q
+        except Exception:
+            pass
+    return part
+
+
+def try_chamfer(part, edges, size):
+    try:
+        q = chamfer(edges, size)
+        if q.is_valid and abs(q.volume - part.volume) < 0.05 * part.volume:
+            return q
+    except Exception:
+        pass
+    return part
+
+
+def finish(part):
+    """Print finish: round the top edges a little and take a small chamfer
+    off the outer bottom edge (against elephant's foot). Done in print
+    orientation, so it never adds overhangs."""
+    bb = part.bounding_box()
+    top = part.edges().filter_by_position(Axis.Z, bb.max.Z - 0.01, bb.max.Z + 0.01)
+    part = try_fillet(part, top, (0.8, 0.5))
+    bot_faces = part.faces().filter_by_position(Axis.Z, bb.min.Z - 0.01, bb.min.Z + 0.01)
+    if bot_faces:
+        outer = bot_faces.sort_by(lambda f: -f.area)[0].outer_wire().edges()
+        part = try_chamfer(part, outer, 0.4)
+    return part
 
 
 # ---------------------------------------------------------------- arm parts
@@ -253,16 +335,23 @@ def arm_shoulder_backer():
 
 # ---------------------------------------------------------------- body box
 def body_box():
-    """Tray on the TP101 deck: battery, motor driver, bus board, relay, bucks.
-    X = forward. Print open side up."""
+    """Tray on the TP101 deck: battery on the floor, the boards on body_tray
+    above it. X = forward. Print open side up."""
     t, f = 2.5, 3.0
-    p = rbox_z(BOX_L, BOX_W, BOX_H, 10) - rbox_z(BOX_L - 2 * t, BOX_W - 2 * t, BOX_H, 10 - t, z0=f)
+    hw = BOX_W / 2
+    p = rbox_z(BOX_L, BOX_W, BOX_H, 10)
+    p = try_chamfer(p, p.edges().group_by(Axis.Z)[0], 1.5)          # soft bottom edge
+    p -= rbox_z(BOX_L - 2 * t, BOX_W - 2 * t, BOX_H, 10 - t, z0=f)
     # corner bosses for the lid (M3 inserts)
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * (BOX_L / 2 - 7.5), sy * (BOX_W / 2 - 7.5)
             p += cyl(6, BOX_H - 3, cx, cy, 0)
             p -= cyl(M3_INS / 2, 10, cx, cy, BOX_H - 3 - 10)
+    # posts that carry body_tray (M3 inserts on top)
+    for x, y in TRAY_POSTS:
+        p += cyl(5, TRAY_Z, x, y, 0)
+        p -= cyl(M3_INS / 2, 8, x, y, TRAY_Z - 8)
     # floor: M3 slots to bolt to the chassis deck (line up with its holes; drill if needed)
     for x in (-75, -35, 35, 75):
         for y in (-42, 42):
@@ -270,19 +359,86 @@ def body_box():
     # wire holes for the two motors
     for x in (-55, 55):
         p -= slot(x, -15, x, 15, 14, f + 0.2, -0.1)
-    # zip-tie slots to strap the battery (centre)
+    # zip-tie slots: battery straps (centre) and the relay (beside the battery)
     for x in (-30, 30):
         for y in (-28, 28):
             p -= box(3, 6, f + 0.2, cx=x, cy=y, z0=-0.1)
-    # front: two headlight holes
+    for x in (-7, 7):                                      # relay: two straps across it
+        for y in (27, 59):
+            p -= box(6, 3, f + 0.2, cx=x, cy=y, z0=-0.1)
+    # front: two headlights with a bezel, and the distance-sensor window
+    fx = BOX_L / 2
     for y in (-30, 30):
-        p -= xcyl(2.6, 10, BOX_L / 2, y, 34)
+        p -= xcyl(2.6, 10, fx, y, 34)
+        p -= xcyl(4.2, 1.6, fx, y, 34)
+    p -= Pos(fx, 0, VL53_Z) * Rot(0, 90, 0) * extrude(RectangleRounded(8, 13, 2.5), amount=10, both=True)
+    p -= Pos(fx, 0, VL53_Z) * Rot(0, 90, 0) * extrude(RectangleRounded(14, 19, 4), amount=0.8, both=True)
+    # rails behind the window: the VL53L0X board slides down into them
+    bw, bh = VL53_BOARD
+    xi = fx - t                                   # inner face of the front wall
+    z_ledge = VL53_Z - bh / 2
+    for sy in (-1, 1):
+        y0, y1 = bw / 2 - 1.5, bw / 2 + 3.5            # rail spans these |y|
+        rail = box(5, y1 - y0, z_ledge + bh + 3, cx=xi - 2.5, cy=sy * (y0 + y1) / 2, z0=0)
+        g0, g1 = y0 - 0.01, bw / 2 + CLR                # the board edge goes 1.5 mm into the groove
+        groove = box(1.9, g1 - g0, bh + 4, cx=xi - 1.0 - 0.95, cy=sy * (g0 + g1) / 2, z0=z_ledge)
+        p += rail - groove
     # back: XT60 lead opening
     p -= box(10, 32, 18, cx=-BOX_L / 2, z0=14)
-    # side vents
-    for i in range(6):
+    # side vents: rounded slots in a shallow recessed panel
+    for sy in (-1, 1):
+        p -= Pos(-32.5, sy * hw, 35) * Rot(90, 0, 0) * extrude(RectangleRounded(62, 34, 5), amount=0.8, both=True)
+        for i in range(7):
+            p -= stadium_y(24, 4.2, 8, -59 + i * 9, sy * hw, 35)
+    # name on the left side (-Y), away from the arm
+    p -= deboss_y(LABEL, 7, 48, 30, -hw, 0.7, -1)
+    return p
+
+
+def _tray_board(name):
+    """Posts or a cradle for one board, plus the cuts it needs in the tray."""
+    L, W, holes, pilot, (x, y) = BOARDS[name]
+    t = 2.5
+    add = None
+    cut = None
+
+    def u(a, b):
+        return b if a is None else a + b
+    if holes:
+        for hx, hy in holes:
+            add = u(add, cyl(3.2, t + 4, x + hx, y + hy, 0))
+            cut = u(cut, cyl(pilot / 2, t + 4, x + hx, y + hy, 1.0))
+    else:
+        # four corner pads (board sits 2.5 mm up, clear of solder joints)
+        # and L-shaped corner stops; one zip-tie slot pair across the middle
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                cx, cy = x + sx * (L / 2 - 2.5), y + sy * (W / 2 - 2.5)
+                add = u(add, box(5, 5, t + 2.5, cx=cx, cy=cy))
+                ox, oy = x + sx * (L / 2 + CLR + 1.0), y + sy * (W / 2 + CLR + 1.0)
+                add = u(add, box(2, 8, t + 6, cx=ox, cy=oy - sy * 3))
+                add = u(add, box(8, 2, t + 6, cx=ox - sx * 3, cy=oy))
         for sy in (-1, 1):
-            p -= box(4, 10, 26, cx=-55 + i * 9, cy=sy * BOX_W / 2, z0=22)
+            cut = u(cut, box(5, 2.6, t + 1, cx=x, cy=y + sy * (W / 2 + 2.8), z0=-0.5))
+    return add, cut
+
+
+def body_tray():
+    """Board tray: rests on the four posts in body_box above the battery and
+    carries the motor driver, servo bus adapter, both converters, the PCA9685
+    and the gyro. Print flat."""
+    t = 2.5
+    p = rbox_z(184, 108, t, 8)
+    for x, y in TRAY_POSTS:
+        p -= cyl(M3 / 2, t + 1, x, y, -0.5)
+    p -= slot(-40, 0, 10, 0, 26, t + 1, -0.5)                 # battery leads and cables up to the torso
+    p -= slot(-88, -14, -88, 14, 9, t + 1, -0.5)              # XT60 / balance lead at the back
+    for name in BOARDS:
+        a, c = _tray_board(name)
+        if a is not None:
+            p += a
+        if c is not None:
+            p -= c
     return p
 
 
@@ -310,18 +466,26 @@ def torso_shell():
     left->right (the arm is on +Y), Z = up, centre of the box at the origin.
     Print with the front face on the bed."""
     w = 3.0
-    p = rbox_x(TOR_D, TOR_W, TOR_H, TOR_R) - rbox_x(TOR_D - w, TOR_W - 2 * w, TOR_H - 2 * w, max(TOR_R - w, 1), cx=-w / 2 - 0.01)
+    p = rbox_x(TOR_D, TOR_W, TOR_H, TOR_R)
     fx = TOR_D / 2
-    # speaker grille (left of the chest) and recess inside
+    p = try_fillet(p, p.edges().filter_by_position(Axis.X, fx - 0.01, fx + 0.01), (5.0, 3.0))   # soft front
+    p -= rbox_x(TOR_D - w, TOR_W - 2 * w, TOR_H - 2 * w, max(TOR_R - w, 1), cx=-w / 2 - 0.01)
+    # speaker grille (left of the chest): hexagonal hole pattern, recess inside
     sy, sz = -26.0, 6.0
-    for i in range(-3, 4):
-        h = 2 * (16 ** 2 - (i * 4.5) ** 2) ** 0.5 if abs(i * 4.5) < 16 else 0
-        if h > 4:
-            p -= Pos(fx - w / 2, sy, sz + i * 4.5) * Box(w + 1, h, 2.2)
+    import math
+    pitch, rr = 4.4, min(20.0, SPK_D / 2 - 5)
+    for j in range(-6, 7):
+        for i in range(-6, 7):
+            gy = i * pitch + (pitch / 2 if j % 2 else 0)
+            gz = j * pitch * math.sqrt(3) / 2
+            if math.hypot(gy, gz) <= rr:
+                p -= xcyl(1.5, w + 2, fx - w / 2, sy + gy, sz + gz)
     p -= xcyl(SPK_D / 2, 1.6, fx - w + 0.8 - 0.01, sy, sz)
-    # three status LEDs (right of the chest)
+    p -= xcyl(rr + 3.0, 0.6, fx - 0.3 + 0.01, sy, sz)          # shallow ring around the grille
+    # three status LEDs (right of the chest), each with a small bezel
     for zz in (-10, 1, 12):
         p -= xcyl(2.6, w + 2, fx - w / 2, 26, zz)
+        p -= xcyl(4.0, 1.2, fx - 0.6 + 0.01, 26, zz)
     # top: neck collar bolts + cable/servo hole
     tz = TOR_H / 2
     p -= cyl(17, w + 2, 0, 0, tz - w - 1)
@@ -352,21 +516,36 @@ def torso_shell():
 
 
 def torso_back():
-    """Back cover: e-stop, Pi 4 standoffs, vents. Print outside face down."""
+    """Back cover: e-stop, Pi 4 standoffs, amplifier cradle, vents.
+    Print outside face down."""
     t = 3.0
     p = rbox_z(TOR_W, TOR_H, t, TOR_R)
     for yy in (-1, 1):
         for zz in (-1, 1):
             p -= cyl(M3 / 2, t + 1, yy * (TOR_W / 2 - 7.5), zz * 30, -0.5)
     p -= cyl(ESTOP_D / 2, t + 1, 28, 30, -0.5)                 # e-stop: upper, on the arm side
+    p -= cyl(ESTOP_D / 2 + 4, 0.6, 28, 30, -0.01)              # ring around it on the outside
     px, py = PI_HOLES
     ox, oy = -8.0, -22.0                                       # Pi in the lower half
     for dx in (-px / 2, px / 2):
         for dy in (-py / 2, py / 2):
             p += cyl(3.2, 7, ox + dx, oy + dy, t)
             p -= cyl(M25_PILOT / 2, 8, ox + dx, oy + dy, t)
-    for i in range(6):                                         # vents beside the Pi
+    for i in range(4):                                         # vents beside the Pi
         p -= slot(-48, 8 + i * 6.5, -18, 8 + i * 6.5, 3, t + 1, -0.5)
+    # PAM8406 amplifier cradle (upper left, inside) with a zip-tie slot pair
+    L, W = PAM_BOARD
+    ax, ay = -30.0, 45.0
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p += box(4, 4, 2.5, cx=ax + sx * (L / 2 - 2), cy=ay + sy * (W / 2 - 2), z0=t)
+            ox, oy = ax + sx * (L / 2 + CLR + 1.0), ay + sy * (W / 2 + CLR + 1.0)
+            p += box(2, 7, 6, cx=ox, cy=oy - sy * 2.5, z0=t) + box(7, 2, 6, cx=ox - sx * 2.5, cy=oy, z0=t)
+    for sx in (-1, 1):
+        p -= box(2.6, 5, t + 1, cx=ax + sx * (L / 2 + 2.8), cy=ay, z0=-0.5)
+    # labels on the outside
+    p -= deboss_bottom(LABEL, 6, 0, -56)
+    p -= deboss_bottom("E-STOP", 4.5, 28, 12)
     return p
 
 
@@ -455,7 +634,11 @@ HP_Y = None
 
 
 def _head_body():
-    return rbox_x(HEAD_D, HEAD_W, HEAD_H, HEAD_R)
+    p = rbox_x(HEAD_D, HEAD_W, HEAD_H, HEAD_R)
+    fx = HEAD_D / 2
+    e = p.edges().filter_by_position(Axis.X, fx - 0.01, fx + 0.01)
+    e += p.edges().filter_by_position(Axis.X, -fx - 0.01, -fx + 0.01)
+    return try_fillet(p, e, (4.0, 2.5))
 
 
 def _head_cuts():
@@ -589,6 +772,7 @@ PARTS = {
     "arm_jaw_moving": (arm_jaw_moving, 1, "green", (0, 0, 0)),
     "body_box": (body_box, 1, "white", (0, 0, 0)),
     "body_lid": (body_lid, 1, "green", (180, 0, 0)),
+    "body_tray": (body_tray, 1, "any", (0, 0, 0)),
     "torso_shell": (torso_shell, 1, "white", (0, 90, 0)),
     "torso_back": (torso_back, 1, "white", (0, 0, 0)),
     "torso_side_cap": (torso_side_cap, 1, "green", (0, 0, 0)),
@@ -607,13 +791,28 @@ PARTS = {
 def printable(name):
     """The part turned for printing and sitting on Z = 0, centred in X/Y."""
     fn, qty, col, rot = PARTS[name]
-    p = Rot(*rot) * fn()
+    p = finish(Rot(*rot) * fn())
     bb = p.bounding_box()
     return Pos(-(bb.min.X + bb.max.X) / 2, -(bb.min.Y + bb.max.Y) / 2, -bb.min.Z) * p
 
 
 # STLs are sorted into one folder per filament colour
 FOLDER = {"white": "white", "green": "green", "black": "black", "any": "any_colour"}
+
+
+def clean_stl(path):
+    """Merge duplicate vertices and drop zero-area triangles that the mesher
+    leaves where fillets meet holes, so slicers get a closed mesh."""
+    try:
+        import trimesh
+    except ImportError:
+        return None
+    m = trimesh.load(str(path))
+    m.merge_vertices()
+    m.update_faces(m.nondegenerate_faces())
+    m.remove_unreferenced_vertices()
+    m.export(str(path))
+    return m.is_watertight
 
 
 def main(names):
@@ -626,8 +825,9 @@ def main(names):
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / (f"{n}_x{qty}.stl" if qty > 1 else f"{n}.stl")
         export_stl(part, str(path), tolerance=0.02, angular_tolerance=0.15)
+        tight = clean_stl(path)
         print(f"{n:22s} x{qty}  {col:8s} {bb.size.X:6.1f} x {bb.size.Y:6.1f} x {bb.size.Z:6.1f} mm"
-              f"  {part.volume / 1000:6.1f} cm3  solids={len(part.solids())} valid={part.is_valid}")
+              f"  {part.volume / 1000:6.1f} cm3  solids={len(part.solids())} valid={part.is_valid} watertight={tight}")
 
 
 if __name__ == "__main__":

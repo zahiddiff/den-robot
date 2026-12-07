@@ -10,7 +10,7 @@ Local and frontier models are compared under the same jailbreak attempts, and ev
 
 **Design v6** (current, Dec 2026) runs on tank tracks: a TP101 aluminium tank chassis (about 19 x 16 cm, two 12 V 33GB-520 motors) with a printed body box, torso, head, and a 4-servo ST3215 arm (shoulder, elbow, wrist, gripper). One 3S battery powers the tracks and the arm. About 41 cm tall and 1.7 kg; body parts cost about ₩135,000 plus battery and filament. Sizes: [docs/robot_v6_sizes.png](docs/robot_v6_sizes.png). Source: [docs/src/robot_v6.html](docs/src/robot_v6.html) (open with `?view=label` or `?view=dims`).
 
-**Parts list, prices and assembly steps:** [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) (about ₩276,000 still to buy, checked 7 Dec 2026). **3D-print files:** [cad/](cad/) (22 STLs from one parametric script; not test-printed yet).
+**Parts list, prices and assembly steps:** [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) (about ₩279,000 still to buy, checked 7 Dec 2026). **3D-print files:** [cad/](cad/) (23 STLs from one parametric script; not test-printed yet).
 
 Earlier designs: **v5** (two legs, [image](docs/robot_v5.png)) walks on two legs. Each leg has 5 ST3215 servos (hip sideways, hip forward/back, knee, ankle forward/back, ankle sideways) and the arm has 4 (shoulder, elbow, wrist, gripper): 14 servos on one bus and one 12 V battery. It walks slowly with its weight always over a foot (big 16 x 9 cm feet), and the arm only moves when both feet are down. About 61 cm tall and 2 kg. Sizes: [docs/robot_v5_sizes.png](docs/robot_v5_sizes.png). Source: [docs/src/robot_v5.html](docs/src/robot_v5.html).
 
