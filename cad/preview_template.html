@@ -1,0 +1,47 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Den robot v6 printed parts</title>
+<style>html,body{margin:0;background:#fff;overflow:hidden;font-family:Segoe UI,Arial,sans-serif}
+#t{position:absolute;left:24px;top:16px;font-size:26px;font-weight:600;color:#222}
+#s{position:absolute;left:24px;top:52px;font-size:16px;color:#555}
+.l{position:absolute;font-size:13px;color:#333;transform:translate(-50%,0);white-space:nowrap}
+</style></head><body><div id="t"></div><div id="s"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/*DATA*/
+const VIEW=new URLSearchParams(location.search).get('view')||'assembly';
+const W=1400,H=1000;
+const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setPixelRatio(1);document.body.appendChild(r.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xffffff);
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8a8a,0.8));
+const d1=new THREE.DirectionalLight(0xffffff,0.7);d1.position.set(300,-400,600);scene.add(d1);
+const d2=new THREE.DirectionalLight(0xffffff,0.3);d2.position.set(-300,300,200);scene.add(d2);
+function geo(b64){const bin=atob(b64),buf=new ArrayBuffer(bin.length),u=new Uint8Array(buf);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buf),3));g.computeVertexNormals();return g}
+function addAll(list){const grp=new THREE.Group();list.forEach(o=>{const m=new THREE.Mesh(geo(o.m),new THREE.MeshStandardMaterial({color:o.c,roughness:0.6,metalness:0.05,flatShading:true}));m.userData=o;grp.add(m)});scene.add(grp);return grp}
+let cam;
+function persp(target,dir,dist,fov){cam=new THREE.PerspectiveCamera(fov||30,W/H,1,5000);cam.up.set(0,0,1);
+ cam.position.set(target.x+dir[0]*dist,target.y+dir[1]*dist,target.z+dir[2]*dist);cam.lookAt(target)}
+const T=document.getElementById('t'),S=document.getElementById('s');
+if(VIEW==='parts'){
+ const g=addAll(SHEET);const bb=new THREE.Box3().setFromObject(g),c=bb.getCenter(new THREE.Vector3()),sz=bb.getSize(new THREE.Vector3());
+ const k=Math.max(sz.x/(W*0.94),sz.y/((H-110)*0.94))*0.93;
+ cam=new THREE.OrthographicCamera(-W/2*k,W/2*k,H/2*k,-H/2*k,-2000,2000);cam.up.set(0,1,0);
+ cam.position.set(c.x+60,c.y-330,c.z+600);cam.lookAt(c.x,c.y,c.z);
+ // shift view down a bit to leave room for the title
+ cam.position.y+=45*k;cam.updateProjectionMatrix();
+ r.render(scene,cam);
+ SHEET.forEach(o=>{const p=new THREE.Vector3(o.lx,o.ly,0).project(cam);const e=document.createElement('div');e.className='l';e.textContent=o.n;
+  e.style.left=((p.x+1)/2*W)+'px';e.style.top=((1-p.y)/2*H)+'px';document.body.appendChild(e)});
+ T.textContent='Den robot v6: printed parts (as they sit on the print bed)';
+ S.textContent='22 STL files in cad/stl. Colours: white, green, black = filament colour; yellow = any colour (gauges, hidden backer).';
+}else{
+ const g=addAll(ASM);
+ if(VIEW==='arm'){persp(new THREE.Vector3(60,60,215),[0.3,1,0.3],700,30);T.textContent='Arm close-up: printed links (white/green) on ST3215 stand-ins (dark grey)';
+  S.textContent='All horns face outwards; each link carries the next servo in a slide-in channel. Gripper shown slightly open.'}
+ else if(VIEW==='neck'){persp(new THREE.Vector3(-20,0,330),[0.9,0.75,0.25],460,30);T.textContent='Neck and head: pan MG90S in the collar, tilt MG90S on the yoke';
+  S.textContent='Dark grey = MG90S stand-ins. The head is printed as a front and a back half; the black visor holds the two round eye displays.'}
+ else{persp(new THREE.Vector3(55,15,225),[0.85,1.0,0.42],820,28);T.textContent='Den robot v6: printed parts on the robot';
+  S.textContent='White/green/black = printed. Dark grey = servos and tracks, light grey = aluminium chassis (stand-ins).'}
+ r.render(scene,cam);
+}
+</script></body></html>

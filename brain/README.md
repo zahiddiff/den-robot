@@ -1,7 +1,12 @@
 # Robot brain (PC)
 
-Double-click **start_brain.bat**. It starts Ollama if needed, opens the dashboard at
-http://127.0.0.1:8080 and runs the brain. Close the black window to stop it.
+**Start:** double-click **start_brain.bat**. It starts Ollama if needed and runs the brain in the
+background with no window. The dashboard opens at http://127.0.0.1:8080 once it is ready.
+If the brain ever stops, it restarts by itself within a few seconds.
+
+**Stop:** double-click **stop_brain.bat**.
+
+**If something goes wrong:** look at `logs/brain_console.log`. Everything the brain prints goes there.
 
 ## What runs where
 

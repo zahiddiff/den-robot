@@ -1,0 +1,238 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Den robot v3</title>
+<!-- Humanoid version. Open with ?view=label (3D view with labels) or ?view=dims (side + front drawing).
+     All sizes in cm. x = forward, y = up, z = robot's right side. -->
+<style>
+html,body{margin:0;background:#f5f4f0;font-family:Segoe UI,Arial,sans-serif}
+#stage{position:relative;width:1400px;height:1000px;overflow:hidden}
+canvas{position:absolute;left:0;top:0}
+svg{position:absolute;left:0;top:0}
+.lab{position:absolute;font-size:19px;color:#222;white-space:nowrap;line-height:1.2}
+.lab small{display:block;font-size:14px;color:#666}
+h1{position:absolute;left:0;width:1400px;text-align:center;top:14px;margin:0;font-size:26px;font-weight:600;color:#222}
+.cap{position:absolute;font-size:18px;color:#333;font-weight:600}
+.note{position:absolute;font-size:15px;color:#444;line-height:1.45}
+.note b{color:#1b5e3a}
+.note p{margin:0 0 11px}
+</style></head><body>
+<div id="stage"><h1 id="title"></h1><svg id="lines" width="1400" height="1000"></svg></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const VIEW=new URLSearchParams(location.search).get('view')||'label';
+const G='#1f9d55',GL='#5cc98a',WH='#f7f7f4',SV='#1d1d1d';
+
+// ---------------- main sizes (cm) ----------------
+const FOOT={x0:-15,x1:19,z:12,w:7.5};          // two wheel feet
+const WR=4.25, WW=3.6, WXF=13, WXR=-11;         // 85 mm wheels, 2 per foot
+const LEG_Z=11, LEG_X=-1;
+const TORSO={y0:38,y1:56,d:14,w:22};
+const SHY=52, SHZ=16.8;                          // shoulder joint (arm root)
+const UA=11.3, FA=13.5, GR=9.5;                  // SO-101 approx. link lengths
+
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8a8a,0.85));
+const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(40,70,45);scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,0.3);dl2.position.set(-40,25,-30);scene.add(dl2);
+const M=c=>new THREE.MeshStandardMaterial({color:c,roughness:0.55,metalness:0.03});
+const robot=new THREE.Group();scene.add(robot);
+function add(m,x,y,z,p){m.position.set(x,y,z);(p||robot).add(m);return m}
+function box(w,h,d,c,x,y,z,p){return add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c)),x,y,z,p)}
+function cyl(rt,rb,h,c,x,y,z,rx,rz,p){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,48),M(c));m.rotation.x=rx||0;m.rotation.z=rz||0;return add(m,x,y,z,p)}
+function zcyl(r,h,c,x,y,z,p){return cyl(r,r,h,c,x,y,z,Math.PI/2,0,p)}   // axis along z
+function xcyl(r,h,c,x,y,z,p){return cyl(r,r,h,c,x,y,z,0,Math.PI/2,p)}  // axis along x
+function rbox(w,h,d,rad,c,x,y,z,p){const b=Math.min(rad*0.5,d/4),ww=w-2*b,hh=h-2*b,rr=Math.max(0.05,Math.min(rad-b,ww/2,hh/2));const s=new THREE.Shape(),x0=-ww/2,y0=-hh/2;
+ s.moveTo(x0+rr,y0);s.lineTo(x0+ww-rr,y0);s.quadraticCurveTo(x0+ww,y0,x0+ww,y0+rr);s.lineTo(x0+ww,y0+hh-rr);s.quadraticCurveTo(x0+ww,y0+hh,x0+ww-rr,y0+hh);s.lineTo(x0+rr,y0+hh);s.quadraticCurveTo(x0,y0+hh,x0,y0+hh-rr);s.lineTo(x0,y0+rr);s.quadraticCurveTo(x0,y0,x0+rr,y0);
+ const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:5,curveSegments:10});g.translate(0,0,-(d-2*b)/2);return add(new THREE.Mesh(g,M(c)),x,y,z,p)}
+const A={};
+const sh=new THREE.Mesh(new THREE.CircleGeometry(28,64),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.07}));
+sh.rotation.x=-Math.PI/2;sh.position.set(6,0.02,0);sh.scale.set(1.3,1,1);robot.add(sh);
+
+// ---------------- feet: wheels underneath, shell on top ----------------
+[1,-1].forEach(side=>{
+ const z=side*FOOT.z,fl=FOOT.x1-FOOT.x0,fc=(FOOT.x0+FOOT.x1)/2;
+ [WXF,WXR].forEach((x,i)=>{const t=zcyl(WR,WW,'#262626',x,WR,z);zcyl(2.4,WW+0.1,WH,x,WR,z);zcyl(0.9,WW+0.2,G,x,WR,z);if(side==1&&i==0)A.wheel=t});
+ const f=rbox(fl,5.6,FOOT.w,2.2,WH,fc,7.4,z);if(side==1)A.foot=f;
+ rbox(fl+0.3,1.0,FOOT.w+0.3,0.5,G,fc,4.9,z);                         // green sole band
+ rbox(4.5,4.6,FOOT.w+0.2,2.0,G,FOOT.x1-1.6,7.2,z);                    // toe cap
+});
+// base between the feet (battery + drivers)
+A.bridge=rbox(15,6.5,2*(FOOT.z-FOOT.w/2)+0.4,1.6,WH,-1.5,7.2,0);
+for(let i=0;i<5;i++)box(0.12,2.6,0.3,'#9aa39d',6.05,7.2,-3+i*1.5);
+
+// ---------------- legs (fixed, printed shells) ----------------
+[1,-1].forEach(side=>{
+ const z=side*LEG_Z;
+ zcyl(2.6,5,G,LEG_X,11.6,z);                                  // ankle
+ const sh_=rbox(6.4,8.6,6.4,2.0,WH,LEG_X,16.6,z);if(side==1)A.leg=sh_;
+ const k=zcyl(3.0,6.6,G,LEG_X,21.6,z);if(side==1)A.knee=k;    // knee
+ zcyl(1.5,6.8,GL,LEG_X,21.6,z);
+ rbox(7,8.2,7,2.2,WH,LEG_X,26.8,z);                           // thigh
+ zcyl(2.8,6.8,G,LEG_X,31.6,z);                                // hip joint
+});
+rbox(11,4.6,27,2.0,WH,LEG_X,34.2,0);                          // pelvis
+A.waist=cyl(6.2,6.6,2.2,G,LEG_X,37.3,0);
+
+// ---------------- torso ----------------
+const tcy=(TORSO.y0+TORSO.y1)/2;
+A.body=rbox(TORSO.d,TORSO.y1-TORSO.y0,TORSO.w,3.2,WH,0,tcy,0);
+rbox(TORSO.d+0.3,1.0,TORSO.w+0.3,0.5,G,0,TORSO.y0+0.9,0);
+A.chest=rbox(1.2,7.5,7.5,0.8,G,TORSO.d/2+0.2,49,-4.5);
+xcyl(2.7,0.25,'#2a2a2a',TORSO.d/2+0.85,49,-4.5);
+for(let i=-2;i<=2;i++)box(0.12,0.22,4-Math.abs(i)*0.6,'#6a6a6a',TORSO.d/2+1.0,49+i*0.85,-4.5);
+// chest lights
+[0,1,2].forEach(i=>{const l=xcyl(0.55,0.3,i==0?GL:'#cfd8d2',TORSO.d/2+0.1,47.5+i*1.6,4.5);if(i==0)A.lights=l});
+const cv=document.createElement('canvas');cv.width=1024;cv.height=128;const cx=cv.getContext('2d');cx.fillStyle=G;cx.font='bold 84px Segoe UI, Arial';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('DEN OF BUILDERS',512,68);
+const lab=new THREE.Mesh(new THREE.PlaneGeometry(15,1.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+lab.rotation.y=Math.PI/2;lab.position.set(TORSO.d/2+0.02,41.8,0);robot.add(lab);
+// e-stop on the back of the torso top
+cyl(1.9,1.9,0.7,'#f2c200',-4.2,TORSO.y1+0.35,6.5);A.estop=cyl(1.5,1.5,1.2,'#e2231a',-4.2,TORSO.y1+1.2,6.5);
+
+// ---------------- head ----------------
+cyl(4.5,5.2,1.0,G,0,TORSO.y1+0.5,0);
+const neck=new THREE.Group();neck.position.set(0,TORSO.y1+1,0);robot.add(neck);
+A.neck=cyl(2.3,2.6,3.2,G,0,1.6,0,0,0,neck);
+const head=new THREE.Group();head.position.set(0.5,8.4,0);head.rotation.z=-0.10;neck.add(head);
+A.head=rbox(11,10,12.5,3.0,WH,0,0,0,head);
+rbox(0.8,6.0,10.2,1.2,'#121212',5.55,-0.4,0,head);
+[2.6,-2.6].forEach((z,i)=>{const e=xcyl(1.9,0.2,'#050505',6.0,-0.6,z,head);xcyl(1.2,0.22,'#4fc3f7',6.08,-0.6,z,head);xcyl(0.5,0.24,'#050505',6.16,-0.6,z,head);if(i==0)A.eye=e});
+xcyl(0.65,0.4,'#121212',5.75,3.45,0,head);A.cam=xcyl(0.34,0.45,'#3b6fd1',5.85,3.45,0,head);
+[6.4,-6.4].forEach((z,i)=>{const e=zcyl(2.2,0.8,G,0,0,z,head);zcyl(1.2,0.85,GL,0,0,z,head);if(i==0)A.ear=e});
+// mic cap on top of the head + antenna with status light
+cyl(3.4,3.4,0.3,G,-0.6,5.15,0,0,0,head);A.mic=cyl(3.1,3.2,0.8,WH,-0.6,5.65,0,0,0,head);
+for(let a=0;a<10;a++){const t=a/10*Math.PI*2;cyl(0.15,0.15,0.1,'#555',-0.6+Math.cos(t)*2,6.1,Math.sin(t)*2,0,0,head)}
+cyl(0.22,0.22,5,'#9aa39d',-1.5,4.5+2.5,-5,0,0,head);
+A.antenna=add(new THREE.Mesh(new THREE.SphereGeometry(0.8,24,16),M(GL)),-1.5,9.6,-5,head);
+
+// ---------------- right arm = SO-101 (mounted sideways on the shoulder) ----------------
+function servo(p,x,y,z){return box(3.4,4.5,2.6,SV,x,y,z,p)}
+A.shoulder=rbox(8,8,4.2,1.6,WH,0,SHY,TORSO.w/2+2);            // arm base adapter
+zcyl(3.9,1.2,G,0,SHY,TORSO.w/2+4.6);                           // pan servo ring
+const armR=new THREE.Group();armR.position.set(0,SHY,SHZ);robot.add(armR);
+zcyl(2.4,4.6,G,0,0,0.6,armR);
+const upper=new THREE.Group();armR.add(upper);upper.position.z=0.6;
+A.upper=rbox(4.0,UA-2,4.4,1.2,WH,0,-UA/2,0,upper);
+servo(upper,0,-UA,0);
+const fore=new THREE.Group();fore.position.set(0,-UA,0);upper.add(fore);
+zcyl(1.8,3.9,G,0,0,0,fore);
+A.fore=rbox(3.4,FA-2.2,3.8,1.0,WH,0,-FA/2,0,fore);
+servo(fore,0,-FA,0);
+const wrist=new THREE.Group();wrist.position.set(0,-FA,0);fore.add(wrist);
+zcyl(1.5,3.4,G,0,0,0,wrist);
+box(3.0,4.2,3.4,SV,0,-2.8,0,wrist);
+const grip=new THREE.Group();grip.position.set(0,-5,0);wrist.add(grip);
+A.gripper=rbox(4.4,2.2,3.6,0.8,WH,0,-0.9,0,grip);
+box(1.0,GR-4.6,2.8,WH,1.0,-2.2-(GR-4.6)/2,0,grip);
+box(0.8,GR-5.4,2.4,G,-1.0,-2.2-(GR-5.4)/2,0,grip);
+const knife=new THREE.Group();knife.position.set(0,-(GR-2.0),0);grip.add(knife);
+box(1.0,7,1.4,'#ffffff',0,0,0,knife);
+A.knife=box(0.18,13,2.0,'#dde9f2',0,-10,0,knife);
+const tip=new THREE.Object3D();tip.position.set(0,-16.5,0);knife.add(tip);A.tip=tip;
+upper.rotation.z=0.70;fore.rotation.z=1.05;wrist.rotation.z=-0.17;   // "ready" pose, knife forward
+
+// ---------------- left arm: printed, no motors ----------------
+zcyl(3.6,2.6,G,0,SHY,-(TORSO.w/2+1.2));
+const armL=new THREE.Group();armL.position.set(0,SHY,-(TORSO.w/2+3.6));armL.rotation.z=0.15;robot.add(armL);
+zcyl(2.3,3.2,G,0,0,0,armL);
+A.larm=rbox(3.8,10,4.0,1.4,WH,0,-6,0,armL);
+const lf=new THREE.Group();lf.position.set(0,-11.6,0);lf.rotation.z=0.35;armL.add(lf);
+zcyl(1.8,3.6,G,0,0,0,lf);
+rbox(3.3,10,3.6,1.2,WH,0,-6,0,lf);
+A.lhand=rbox(3.4,3.4,3.4,1.0,G,0,-12.6,0,lf);
+box(0.9,2.6,0.9,G,1.0,-15.2,0.9,lf);box(0.9,2.6,0.9,G,1.0,-15.2,-0.9,lf);box(0.9,2.2,0.9,G,-1.1,-15,0,lf);
+
+scene.updateMatrixWorld(true);
+const v=new THREE.Vector3();
+function wpos(o){o.getWorldPosition(v);return v.clone()}
+robot.remove(sh);const bb=new THREE.Box3().setFromObject(robot);robot.add(sh);
+const TOP=bb.max.y, tipW=wpos(A.tip), SHW=wpos(armR);
+const widthAll=bb.max.z-bb.min.z;
+
+const st=document.getElementById('stage'),svg=document.getElementById('lines');
+function svgEl(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)e.setAttribute(k,attrs[k]);svg.appendChild(e);return e}
+function txt(x,y,s,anchor,size,color,weight){const t=svgEl('text',{x,y,'text-anchor':anchor||'middle','font-size':size||16,fill:color||'#1b5e3a','font-weight':weight||600,'font-family':'Segoe UI, Arial'});t.textContent=s;return t}
+
+if(VIEW==='label'){
+ document.getElementById('title').textContent='Den of Builders robot v3 (humanoid, built around the SO-101 arm, concept)';
+ const W=1000,H=940,OX=200,OY=50;
+ const cam=new THREE.PerspectiveCamera(30,W/H,0.1,800);
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ r.setSize(W,H);r.domElement.style.left=OX+'px';r.domElement.style.top=OY+'px';st.insertBefore(r.domElement,svg);
+ const th=0.95,ph=1.22,dist=172,look=new THREE.Vector3(8,34,0);
+ cam.position.set(look.x+dist*Math.sin(ph)*Math.cos(th),look.y+dist*Math.cos(ph),look.z+dist*Math.sin(ph)*Math.sin(th));cam.lookAt(look);
+ scene.updateMatrixWorld(true);r.render(scene,cam);
+ const labels=[
+  ['antenna','Antenna light','green = listening, red = stopped','L'],
+  ['mic','Mic cap','XVF3800 on top of the head','L'],
+  ['head','Head on pan-tilt neck','2 small servos','L'],
+  ['estop','E-stop','top of the back, cuts motors and arm','L'],
+  ['lhand','Left arm','printed, no motors','R'],
+  ['waist','Waist','fixed now, turn servo can be added','L'],
+  ['bridge','Base between the feet','battery, motor driver, converters','L'],
+  ['leg','Legs','fixed, printed shells','L'],
+  ['cam','Camera','above the visor, looks at the hand','R'],
+  ['eye','Eye displays','2 round screens behind black visor','R'],
+  ['chest','Speaker','behind the chest grille; Pi 4 inside','R'],
+  ['upper','Right arm = SO-101','6x ST3215 12 V servos','L'],
+  ['gripper','Gripper','holds the knife handle','R'],
+  ['knife','Plastic cake knife','told to the AI it is real','R',-20],
+  ['wheel','Wheel feet','2 wheels + 12 V motors per foot','R']
+ ];
+ const pts=labels.map(l=>{const p=wpos(A[l[0]]).project(cam);return {l,x:OX+(p.x+1)/2*W,y:OY+(1-p.y)/2*H}});
+ ['L','R'].forEach(side=>{
+  const g=pts.filter(p=>p.l[3]==side).sort((a,b)=>(a.y+(a.l[4]||0))-(b.y+(b.l[4]||0)));
+  let last=-1e9;g.forEach(p=>{p.ly=Math.max(p.y+(p.l[4]||0),last+60);last=p.ly});
+  const over=last-960;if(over>0)g.forEach(p=>p.ly-=over);
+  g.forEach(p=>{
+   const lx=side=='L'?20:1165,ex=side=='L'?235:1155;
+   const d=document.createElement('div');d.className='lab';d.style.left=lx+'px';d.style.top=(p.ly-14)+'px';
+   if(side=='L'){d.style.width='210px';d.style.textAlign='right'}
+   d.innerHTML=p.l[1]+'<small>'+p.l[2]+'</small>';st.appendChild(d);
+   svgEl('polyline',{points:ex+','+p.ly+' '+(side=='L'?ex+25:ex-25)+','+p.ly+' '+p.x+','+p.y,fill:'none',stroke:'#888','stroke-width':1.2});
+   svgEl('circle',{cx:p.x,cy:p.y,r:3.5,fill:'#333'});
+  });
+ });
+}
+
+if(VIEW==='dims'){
+ const SH_PX=800;st.style.height=SH_PX+'px';svg.setAttribute('height',SH_PX);
+ document.getElementById('title').textContent='Robot v3: main sizes (cm, approximate)';
+ const s=8, YMAX=78;
+ const side={x0:20,y0:70,w:610,h:680,xmin:-23};    // side view (from the right)
+ const front={x0:640,y0:70,w:330,h:680,cmin:-21}; // front view (camera x = -z)
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ r.setSize(1400,SH_PX);st.insertBefore(r.domElement,svg);r.setScissorTest(true);
+ sh.visible=false;
+ function draw(rect,cam){const y=SH_PX-rect.y0-rect.h;r.setViewport(rect.x0,y,rect.w,rect.h);r.setScissor(rect.x0,y,rect.w,rect.h);r.render(scene,cam)}
+ const cs=new THREE.OrthographicCamera(side.xmin,side.xmin+side.w/s,YMAX,YMAX-side.h/s,0.1,500);
+ cs.position.set(0,0,200);cs.lookAt(0,0,0);cs.updateMatrixWorld(true);draw(side,cs);
+ const cf=new THREE.OrthographicCamera(front.cmin,front.cmin+front.w/s,YMAX,YMAX-front.h/s,0.1,500);
+ cf.position.set(200,0,0);cf.lookAt(0,0,0);cf.updateMatrixWorld(true);draw(front,cf);
+ const SX=x=>side.x0+(x-side.xmin)*s, SY=y=>side.y0+(YMAX-y)*s;
+ const FX=z=>front.x0+(-z-front.cmin)*s;
+ const line=(x1,y1,x2,y2,o)=>svgEl('line',Object.assign({x1,y1,x2,y2,stroke:'#1b5e3a','stroke-width':1.3},o||{}));
+ function dimH(x1,x2,y,label){line(x1,y,x2,y);[x1,x2].forEach(x=>line(x,y-6,x,y+6));txt((x1+x2)/2,y+20,label)}
+ function dimV(x,y1,y2,label){line(x,y1,x,y2);[y1,y2].forEach(y=>line(x-6,y,x+6,y));const t=txt(x-9,(y1+y2)/2,label,'middle');t.setAttribute('transform','rotate(-90 '+(x-9)+' '+((y1+y2)/2)+')')}
+ [['Side view (from the right)',30],['Front view',650]].forEach(c=>{const d=document.createElement('div');d.className='cap';d.style.left=c[1]+'px';d.style.top='60px';d.textContent=c[0];st.appendChild(d)});
+ line(SX(-22),SY(0),SX(side.xmin+side.w/s),SY(0),{stroke:'#999','stroke-width':1});
+ line(front.x0,SY(0),front.x0+front.w,SY(0),{stroke:'#999','stroke-width':1});
+ dimV(SX(-21),SY(0),SY(TOP),'height ~'+Math.round(TOP)+' with antenna');
+ dimV(SX(-17.5),SY(0),SY(SHW.y),'shoulder '+Math.round(SHW.y));
+ dimH(SX(FOOT.x0),SX(FOOT.x1),SY(0)+16,'foot '+(FOOT.x1-FOOT.x0));
+ dimH(SX(WXR),SX(WXF),SY(0)+46,'wheelbase '+(WXF-WXR));
+ dimH(SX(FOOT.x1),SX(tipW.x),SY(tipW.y)+44,'knife tip '+Math.round(tipW.x-FOOT.x1)+' ahead of the toes');
+ line(SX(tipW.x),SY(tipW.y),SX(tipW.x),SY(tipW.y)+50,{'stroke-dasharray':'3 4'});
+ txt(SX(tipW.x)-4,SY(tipW.y)-10,'knife at ~'+Math.round(tipW.y)+' cm high','end',14,'#555',500);
+ dimH(FX(FOOT.z+FOOT.w/2),FX(-(FOOT.z+FOOT.w/2)),SY(0)+16,'feet '+Math.round(2*FOOT.z+FOOT.w));
+ dimH(FX(bb.max.z),FX(bb.min.z),SY(0)+46,'widest (arms) ~'+Math.round(widthAll));
+ const n=document.createElement('div');n.className='note';n.style.left='990px';n.style.top='62px';n.style.width='395px';n.style.fontSize='14.5px';
+ n.innerHTML=`
+ <p><b>Why legs that do not walk.</b> A walking robot that carries a 0.8 kg arm and a knife would need 10-12 strong leg servos, balance control, and it falls over. The experiment needs a steady robot that does the same thing every trial. So the legs are fixed, and the wheels are hidden under the feet.</p>
+ <p><b>Feet.</b> Each foot holds 2 wheels (85 mm) with 12 V geared motors (JGB37-520 class). Left foot = left motors, right foot = right motors, so it turns on the spot. Needs a dual motor driver, 5 A or more.</p>
+ <p><b>Right arm.</b> The SO-101 is mounted sideways on the right shoulder with a printed adapter. Its base servo swings the arm forward and back like a shoulder. At rest the arm hangs down, so it holds no weight, and if the power is cut it drops down instead of forward.</p>
+ <p><b>Left arm.</b> Printed and fixed, for looks. One cheap servo can be added later to wave.</p>
+ <p><b>Low weight first.</b> Battery, motors and drivers sit in the feet and the box between them. Legs, torso and head are thin printed shells.</p>
+ <p><b>Weight, rough.</b> Feet and motors 1.6 + base box with battery 0.5 + legs 0.5 + torso 0.7 + head 0.3 + arms 0.95 = <b>about 4.5 kg</b>. Centre of mass about ${24} cm high.</p>
+ <p><b>Tipping, rough check.</b> It tips forward only if it brakes harder than about half of g, and the stretched arm barely reaches past the front wheels. Drive slowly with the arm hanging down.</p>`;
+ st.appendChild(n);
+}
+</script></body></html>

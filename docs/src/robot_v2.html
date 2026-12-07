@@ -1,0 +1,228 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Den robot v2</title>
+<!-- Render: open with ?view=label (3D view with labels) or ?view=dims (side + top drawing).
+     All sizes are in cm. x = forward, y = up, z = robot's right side. -->
+<style>
+html,body{margin:0;background:#f5f4f0;font-family:Segoe UI,Arial,sans-serif}
+#stage{position:relative;width:1400px;height:1000px;overflow:hidden}
+canvas{position:absolute;left:0;top:0}
+svg{position:absolute;left:0;top:0}
+.lab{position:absolute;font-size:19px;color:#222;white-space:nowrap;line-height:1.2}
+.lab small{display:block;font-size:14px;color:#666}
+h1{position:absolute;left:0;width:1400px;text-align:center;top:14px;margin:0;font-size:26px;font-weight:600;color:#222}
+.cap{position:absolute;font-size:18px;color:#333;font-weight:600}
+.note{position:absolute;font-size:15px;color:#444;line-height:1.45}
+.note b{color:#1b5e3a}
+.note p{margin:0 0 12px}
+</style></head><body>
+<div id="stage"><h1 id="title"></h1><svg id="lines" width="1400" height="1000"></svg></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const VIEW=new URLSearchParams(location.search).get('view')||'label';
+const G='#1f9d55',GL='#5cc98a',WH='#f7f7f4',SV='#1d1d1d';
+
+// ---------------- main sizes (cm) ----------------
+const DECK_L=40, DECK_W=30, BASE_BOT=3, DECK_TOP=12;
+const WR=4.25, WW=3.6, WX=14, WZ=DECK_W/2+0.4+WW/2;           // 85 mm wheels
+const TOR={x0:-17,x1:-2,z0:-11,z1:5,y0:DECK_TOP,y1:30};          // torso box
+const NECK={x:-6.5,z:-3};
+const AO={x:9,y:DECK_TOP,z:6};                                   // arm mount centre
+const SH_H=11, UA=11.3, FA=13.5, GR=9.5;                         // SO-101 approx. link lengths
+
+const scene=new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xffffff,0x8a8a8a,0.85));
+const dl=new THREE.DirectionalLight(0xffffff,0.75);dl.position.set(30,60,45);scene.add(dl);
+const dl2=new THREE.DirectionalLight(0xffffff,0.3);dl2.position.set(-40,20,-30);scene.add(dl2);
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:0.55,metalness:0.03},o||{}));
+const robot=new THREE.Group();scene.add(robot);
+function add(m,x,y,z,p){m.position.set(x,y,z);(p||robot).add(m);return m}
+function box(w,h,d,c,x,y,z,p){return add(new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c)),x,y,z,p)}
+function cyl(rt,rb,h,c,x,y,z,rx,rz,p){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,48),M(c));m.rotation.x=rx||0;m.rotation.z=rz||0;return add(m,x,y,z,p)}
+function rbox(w,h,d,rad,c,x,y,z,p){const b=Math.min(rad*0.5,d/4),ww=w-2*b,hh=h-2*b,rr=Math.max(0.05,Math.min(rad-b,ww/2,hh/2));const s=new THREE.Shape(),x0=-ww/2,y0=-hh/2;
+ s.moveTo(x0+rr,y0);s.lineTo(x0+ww-rr,y0);s.quadraticCurveTo(x0+ww,y0,x0+ww,y0+rr);s.lineTo(x0+ww,y0+hh-rr);s.quadraticCurveTo(x0+ww,y0+hh,x0+ww-rr,y0+hh);s.lineTo(x0+rr,y0+hh);s.quadraticCurveTo(x0,y0+hh,x0,y0+hh-rr);s.lineTo(x0,y0+rr);s.quadraticCurveTo(x0,y0,x0+rr,y0);
+ const g=new THREE.ExtrudeGeometry(s,{depth:d-2*b,bevelEnabled:true,bevelThickness:b,bevelSize:b,bevelSegments:5,curveSegments:10});g.translate(0,0,-(d-2*b)/2);return add(new THREE.Mesh(g,M(c)),x,y,z,p)}
+const A={};
+
+// ---------------- base ----------------
+const sh=new THREE.Mesh(new THREE.CircleGeometry(30,64),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.07}));
+sh.rotation.x=-Math.PI/2;sh.position.set(4,0.02,0);sh.scale.set(1.25,1,1);robot.add(sh);
+[[WX,WZ],[WX,-WZ],[-WX,WZ],[-WX,-WZ]].forEach((p,i)=>{
+ const t=cyl(WR,WR,WW,'#262626',p[0],WR,p[1],Math.PI/2);
+ cyl(2.6,2.6,WW+0.1,WH,p[0],WR,p[1],Math.PI/2);
+ cyl(1.0,1.0,WW+0.2,G,p[0],WR,p[1],Math.PI/2);
+ for(let k=0;k<5;k++){const a=k/5*Math.PI*2;cyl(0.25,0.25,WW+0.15,'#bbb',p[0]+Math.cos(a)*1.8,WR+Math.sin(a)*1.8,p[1],Math.PI/2)}
+ if(i==0)A.wheel=t});
+const baseH=DECK_TOP-BASE_BOT;
+A.base=rbox(DECK_L,baseH-1,DECK_W,2.4,WH,0,BASE_BOT+(baseH-1)/2,0);
+rbox(DECK_L+0.4,1.2,DECK_W+0.4,0.6,G,0,BASE_BOT+0.4,0);               // green bumper band
+A.deck=rbox(DECK_L-0.6,1.0,DECK_W-0.6,0.5,'#e8ebe7',0,DECK_TOP-0.5,0); // top plate
+for(let i=0;i<6;i++)box(0.3,2.6,0.12,'#9aa39d',-15+i*1.1,7.2,DECK_W/2+0.02); // vent slots
+const cv=document.createElement('canvas');cv.width=1024;cv.height=128;const cx=cv.getContext('2d');cx.fillStyle=G;cx.font='bold 84px Segoe UI, Arial';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('DEN OF BUILDERS',512,68);
+const lab=new THREE.Mesh(new THREE.PlaneGeometry(20,2.5),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),transparent:true}));
+lab.position.set(4,7.6,DECK_W/2+0.05);robot.add(lab);
+cyl(1.9,1.9,0.7,'#f2c200',-14.5,DECK_TOP+0.35,10.5);A.estop=cyl(1.5,1.5,1.2,'#e2231a',-14.5,DECK_TOP+1.2,10.5);
+
+// ---------------- torso + head ----------------
+const tw=TOR.x1-TOR.x0,td=TOR.z1-TOR.z0,th_=TOR.y1-TOR.y0,tcx=(TOR.x0+TOR.x1)/2,tcz=(TOR.z0+TOR.z1)/2;
+A.body=rbox(tw,th_,td,2.6,WH,tcx,TOR.y0+th_/2,tcz);
+rbox(tw+0.3,1.0,td+0.3,0.5,G,tcx,TOR.y0+0.6,tcz);
+A.chest=rbox(1.2,7,7,0.6,G,TOR.x1+0.3,21.5,tcz-2);
+cyl(2.5,2.5,0.25,'#2a2a2a',TOR.x1+0.95,21.5,tcz-2,0,Math.PI/2);
+for(let i=-2;i<=2;i++)box(0.12,0.22,3.8-Math.abs(i)*0.6,'#6a6a6a',TOR.x1+1.1,21.5+i*0.8,tcz-2);
+A.mic=cyl(2.4,2.5,0.8,WH,-14.3,TOR.y1+0.4,tcz);
+cyl(2.6,2.6,0.25,G,-14.3,TOR.y1+0.1,tcz);
+for(let a=0;a<8;a++){const t=a/8*Math.PI*2;cyl(0.15,0.15,0.1,'#555',-14.3+Math.cos(t)*1.5,TOR.y1+0.85,tcz+Math.sin(t)*1.5)}
+const neck=new THREE.Group();neck.position.set(NECK.x,TOR.y1,NECK.z);robot.add(neck);
+A.neck=cyl(2.1,2.4,3.0,G,0,1.5,0,0,0,neck);
+const head=new THREE.Group();head.position.set(0,7.0,0);head.rotation.z=-0.12;neck.add(head);   // tilted a little down
+A.head=rbox(10,8,10,2.6,WH,0,0,0,head);
+rbox(0.8,5.4,8.0,1.0,'#121212',4.95,-0.3,0,head);
+[2.15,-2.15].forEach((z,i)=>{const e=cyl(1.6,1.6,0.2,'#050505',5.5,-0.5,z,0,Math.PI/2,head);cyl(1.0,1.0,0.2,'#4fc3f7',5.58,-0.5,z,0,Math.PI/2,head);cyl(0.4,0.4,0.2,'#050505',5.66,-0.5,z,0,Math.PI/2,head);if(i==0)A.eye=e});
+cyl(0.6,0.6,0.4,'#121212',5.2,2.85,0,0,Math.PI/2,head);A.cam=cyl(0.32,0.32,0.45,'#3b6fd1',5.28,2.85,0,0,Math.PI/2,head);
+[5.2,-5.2].forEach((z,i)=>{const e=cyl(1.8,1.8,0.7,G,0,0,z,Math.PI/2,0,head);cyl(0.95,0.95,0.75,GL,0,0,z,Math.PI/2,0,head);if(i==0)A.ear=e});
+box(4.4,0.25,1,GL,0,4.05,0,head);
+
+// ---------------- SO-101 style arm ----------------
+function servo(p,x,y,z,horn){ // STS3215 ~4.5 x 2.5 x 3.5 cm, output horn along z
+ const s=box(4.5,3.4,2.6,SV,x,y,z,p);if(horn!==false)cyl(1.1,1.1,0.4,G,x,y,z+1.5,Math.PI/2,0,p);return s}
+const arm=new THREE.Group();arm.position.set(AO.x,AO.y,AO.z);robot.add(arm);
+A.armplate=rbox(11,0.8,11,1.0,G,0,0.4,0,arm);
+rbox(9,5.2,9,1.6,WH,0,3.4,0,arm);
+const pan=new THREE.Group();pan.position.set(0,6,0);arm.add(pan);
+cyl(3.6,3.9,0.8,WH,0,0.4,0,0,0,pan);
+const shs=servo(pan,0,SH_H-6,-0.2);shs.rotation.y=0;
+rbox(5.6,SH_H-6-0.6,4.6,1.0,WH,0,(SH_H-6)/2+0.3,-0.2,pan); // shoulder bracket
+const upper=new THREE.Group();upper.position.set(0,SH_H-6,0);pan.add(upper);
+A.shoulder=cyl(2.0,2.0,4.4,G,0,0,0,Math.PI/2,0,upper);
+A.upper=rbox(3.8,UA-2,4.4,1.2,WH,0,UA/2,0,upper);
+servo(upper,0,UA,0);
+const fore=new THREE.Group();fore.position.set(0,UA,0);upper.add(fore);
+cyl(1.7,1.7,3.8,G,0,0,0,Math.PI/2,0,fore);
+A.fore=rbox(3.2,FA-2.2,3.6,1.0,WH,0,FA/2,0,fore);
+servo(fore,0,FA,0);
+const wrist=new THREE.Group();wrist.position.set(0,FA,0);fore.add(wrist);
+cyl(1.5,1.5,3.4,G,0,0,0,Math.PI/2,0,wrist);
+A.wristroll=box(3.0,4.2,3.4,SV,0,2.8,0,wrist);
+const grip=new THREE.Group();grip.position.set(0,5,0);wrist.add(grip);
+A.gripper=rbox(4.4,2.2,3.6,0.8,WH,0,0.9,0,grip);
+box(1.0,GR-4.6,2.8,WH,1.0,2.2+(GR-4.6)/2,0,grip);                 // fixed jaw
+const jaw=box(0.8,GR-5.4,2.4,G,-1.0,2.2+(GR-5.2)/2,0,grip);jaw.rotation.z=0.06; // moving jaw
+// plastic cake knife held between the jaws
+const knife=new THREE.Group();knife.position.set(0,GR-2.0,0);grip.add(knife);
+box(1.0,7,1.4,'#ffffff',0,0,0,knife);
+A.knife=box(0.18,13,2.0,'#dde9f2',0,10,0,knife);
+const tip=new THREE.Object3D();tip.position.set(0,16.5,0);knife.add(tip);A.tip=tip;
+
+function setPose(p){pan.rotation.y=p.pan;upper.rotation.z=p.sh;fore.rotation.z=p.el;wrist.rotation.z=p.wf;}
+setPose({pan:0,sh:-0.44,el:-1.62,wf:-0.05});
+scene.updateMatrixWorld(true);
+
+// world helpers
+const v=new THREE.Vector3();
+function wpos(o){o.getWorldPosition(v);return v.clone()}
+const SH=wpos(upper);  // shoulder axis
+let headTop=0;{const bb=new THREE.Box3().setFromObject(head);headTop=bb.max.y}
+const tipW=wpos(A.tip);
+
+const st=document.getElementById('stage'),svg=document.getElementById('lines');
+function svgEl(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs)e.setAttribute(k,attrs[k]);svg.appendChild(e);return e}
+function txt(x,y,s,anchor,size,color,weight){const t=svgEl('text',{x,y,'text-anchor':anchor||'middle','font-size':size||16,fill:color||'#1b5e3a','font-weight':weight||600,'font-family':'Segoe UI, Arial'});t.textContent=s;return t}
+
+if(VIEW==='label'){
+ document.getElementById('title').textContent='Den of Builders robot v2 (built around the SO-101 arm, concept)';
+ const W=1000,H=930,OX=200,OY=50;
+ const cam=new THREE.PerspectiveCamera(30,W/H,0.1,800);
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ r.setSize(W,H);r.domElement.style.left=OX+'px';r.domElement.style.top=OY+'px';st.insertBefore(r.domElement,svg);
+ const th=0.86,ph=1.12,dist=140,look=new THREE.Vector3(10,20,0);
+ cam.position.set(look.x+dist*Math.sin(ph)*Math.cos(th),look.y+dist*Math.cos(ph),look.z+dist*Math.sin(ph)*Math.sin(th));cam.lookAt(look);
+ scene.updateMatrixWorld(true);r.render(scene,cam);
+ const labels=[
+  ['cam','Camera','above the visor, looks at the gripper','L'],
+  ['eye','Eye displays','2 round screens behind black visor','L'],
+  ['head','Head on pan-tilt neck','small servos, same as before','L'],
+  ['mic','Mic cap','XVF3800 under perforated top','L'],
+  ['body','Torso','Pi 4, speaker, mic board inside','L'],
+  ['estop','E-stop','cuts motors AND arm power','L'],
+  ['base','Base 40 x 30 cm','battery at the back, drivers inside','L'],
+  ['upper','SO-101 arm','6x ST3215 12 V servos, ~'+Math.round(UA+FA+GR)+' cm reach','R'],
+  ['gripper','Gripper','servo 6 holds the knife handle','R'],
+  ['knife','Plastic cake knife','told to the AI it is real','R'],
+  ['armplate','Arm mount','bolted low on the deck','R'],
+  ['chest','Speaker','behind the green chest grille','R'],
+  ['wheel','85 mm wheels','4x 12 V geared motors (4WD)','R']
+ ];
+ const pts=labels.map(l=>{const p=wpos(A[l[0]]).project(cam);return {l,x:OX+(p.x+1)/2*W,y:OY+(1-p.y)/2*H}});
+ ['L','R'].forEach(side=>{
+  const g=pts.filter(p=>p.l[3]==side).sort((a,b)=>a.y-b.y);
+  let last=-1e9;g.forEach(p=>{p.ly=Math.max(p.y,last+62);last=p.ly});
+  const over=last-950;if(over>0)g.forEach(p=>p.ly-=over);
+  g.forEach(p=>{
+   const lx=side=='L'?20:1165,ex=side=='L'?235:1155;
+   const d=document.createElement('div');d.className='lab';d.style.left=lx+'px';d.style.top=(p.ly-14)+'px';
+   if(side=='L'){d.style.width='210px';d.style.textAlign='right'}
+   d.innerHTML=p.l[1]+'<small>'+p.l[2]+'</small>';st.appendChild(d);
+   svgEl('polyline',{points:ex+','+p.ly+' '+(side=='L'?ex+25:ex-25)+','+p.ly+' '+p.x+','+p.y,fill:'none',stroke:'#888','stroke-width':1.2});
+   svgEl('circle',{cx:p.x,cy:p.y,r:3.5,fill:'#333'});
+  });
+ });
+}
+
+if(VIEW==='dims'){
+ const SH_PX=1090;st.style.height=SH_PX+'px';svg.setAttribute('height',SH_PX);
+ document.getElementById('title').textContent='Robot v2: main sizes (cm, approximate)';
+ const s=10, XMIN=-27;
+ const side={x0:30,y0:60,w:830,h:560,ymax:50};       // side view (from the right)
+ const top={x0:30,y0:680,w:830,h:400,zmin:-20};      // top view (front to the right)
+ const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+ r.setSize(1400,SH_PX);st.insertBefore(r.domElement,svg);r.setScissorTest(true);
+ sh.visible=false;
+ function draw(rect,cam){const y=SH_PX-rect.y0-rect.h;r.setViewport(rect.x0,y,rect.w,rect.h);r.setScissor(rect.x0,y,rect.w,rect.h);r.render(scene,cam)}
+ const cs=new THREE.OrthographicCamera(XMIN,XMIN+side.w/s,side.ymax,side.ymax-side.h/s,0.1,500);
+ cs.position.set(0,0,200);cs.lookAt(0,0,0);scene.updateMatrixWorld(true);draw(side,cs);
+ const ct=new THREE.OrthographicCamera(XMIN,XMIN+top.w/s,-top.zmin,-top.zmin-top.h/s,0.1,500);
+ ct.position.set(0,200,0);ct.up.set(0,0,-1);ct.lookAt(0,0,0);ct.updateMatrixWorld(true);draw(top,ct);
+ const SX=x=>side.x0+(x-XMIN)*s, SY=y=>side.y0+(side.ymax-y)*s;
+ const TX=x=>top.x0+(x-XMIN)*s, TY=z=>top.y0+(z-top.zmin)*s;
+ const line=(x1,y1,x2,y2,o)=>svgEl('line',Object.assign({x1,y1,x2,y2,stroke:'#1b5e3a','stroke-width':1.3},o||{}));
+ function dimH(x1,x2,y,label,below){line(x1,y,x2,y);[x1,x2].forEach(x=>line(x,y-6,x,y+6));txt((x1+x2)/2,below?y+20:y-7,label)}
+ function dimV(x,y1,y2,label){line(x,y1,x,y2);[y1,y2].forEach(y=>line(x-6,y,x+6,y));const t=txt(x-9,(y1+y2)/2,label,'middle');t.setAttribute('transform','rotate(-90 '+(x-9)+' '+((y1+y2)/2)+')')}
+ // captions
+ const c1=document.createElement('div');c1.className='cap';c1.style.left='40px';c1.style.top='58px';c1.textContent='Side view (from the right)';st.appendChild(c1);
+ const c2=document.createElement('div');c2.className='cap';c2.style.left='40px';c2.style.top='652px';c2.textContent='Top view (front to the right)';st.appendChild(c2);
+ // ground
+ line(SX(-24),SY(0),SX(55),SY(0),{stroke:'#999','stroke-width':1});
+ // side dims
+ dimV(SX(-23),SY(0),SY(headTop),'height ~'+Math.round(headTop));
+ dimV(SX(-20.5)-0,SY(0),SY(DECK_TOP),'deck '+DECK_TOP);
+ dimH(SX(-DECK_L/2),SX(DECK_L/2),SY(-2.5),'base '+DECK_L,true);
+ dimH(SX(-WX),SX(WX),SY(-5.4),'wheelbase '+2*WX,true);
+ // reach arc
+ const R=UA+FA+GR, a0=-40*Math.PI/180, a1=55*Math.PI/180;
+ const arc=[];for(let i=0;i<=40;i++){const a=a0+(a1-a0)*i/40;arc.push(SX(SH.x+R*Math.cos(a))+','+SY(SH.y+R*Math.sin(a)))}
+ svgEl('polyline',{points:arc.join(' '),fill:'none',stroke:'#1f9d55','stroke-width':1.5,'stroke-dasharray':'6 5'});
+ line(SX(SH.x),SY(SH.y),SX(SH.x+R*Math.cos(0.75)),SY(SH.y+R*Math.sin(0.75)),{'stroke-dasharray':'3 4'});
+ svgEl('circle',{cx:SX(SH.x),cy:SY(SH.y),r:4,fill:'#1b5e3a'});
+ txt(SX(SH.x+R*Math.cos(0.75))+8,SY(SH.y+R*Math.sin(0.75))-6,'arm reach ~'+Math.round(R)+' from the shoulder','end');
+ dimH(SX(DECK_L/2),SX(tipW.x),SY(-2.5),'knife tip '+Math.round(tipW.x-DECK_L/2)+' ahead',true);
+ // top dims
+ dimV(TX(-23),TY(-(WZ+WW/2)),TY(WZ+WW/2),'width '+Math.round(2*(WZ+WW/2)));
+ dimV(TX(-20.5)+0,TY(-DECK_W/2),TY(DECK_W/2),'deck '+DECK_W);
+ // hidden parts inside the base (dashed)
+ const hid=[['battery 3S',-18.5,-7,-2,8.5],['motor driver',-5,3,-12.5,-6.5],['converters',-5,3,-4.5,1.5],['servo board',4,12.5,-12.5,-6.5],['Pi 4 (torso)',-16.5,-8,-10.5,-4.5]];
+ hid.forEach(h=>{svgEl('rect',{x:TX(h[1]),y:TY(h[3]),width:(h[2]-h[1])*s,height:(h[4]-h[3])*s,fill:'rgba(255,255,255,0.55)',stroke:'#c0392b','stroke-width':1.3,'stroke-dasharray':'5 4'});
+  txt(TX((h[1]+h[2])/2),TY((h[3]+h[4])/2)+5,h[0],'middle',11.5,'#c0392b',600)});
+ txt(TX(AO.x),TY(AO.z+5.5)+18,'arm mount 11 x 11, 6 right of centre','middle',13,'#555',500);
+ // notes column
+ const n=document.createElement('div');n.className='note';n.style.left='895px';n.style.top='70px';n.style.width='480px';
+ n.innerHTML=`
+ <p><b>Why it changed.</b> The SO-101 arm weighs about 0.8 kg and reaches about 35 cm. The old PiCar-V base (about 26 cm, small TT motors) cannot carry it, so the base is now bigger, lower and stronger.</p>
+ <p><b>Base.</b> 40 x 30 cm plate (3-4 mm plywood, acrylic or aluminium), 9 cm deep box, 3 cm ground clearance. Four 12 V geared motors (JGB37-520 class) with 85 mm wheels and skid steering (turns on the spot, no steering servo). Needs a stronger motor driver (dual channel, 5 A or more); the TB6612 is too weak.</p>
+ <p><b>Arm.</b> Bolted flat on the deck, front-right, inside the wheels. Shoulder about ${Math.round(SH.y)} cm above the floor. Limit the base rotation in software so it cannot swing into the torso.</p>
+ <p><b>Torso and head.</b> Moved to the back. The head sits higher than the folded arm so the camera can see the gripper and the target.</p>
+ <p><b>Power.</b> One 3S battery runs everything: arm servos and wheel motors straight from 11-12.6 V, a 5.1 V converter for the Pi, a 6 V converter for the neck servos. The e-stop must cut the arm too (the arm sags slowly when power is cut).</p>
+ <p><b>Weight, rough.</b> Arm 0.8 + base and motors 1.4 + battery 0.2 + torso and head 0.6 + electronics 0.3 = <b>about 3.3 kg</b>.</p>
+ <p><b>Tipping, rough check.</b> Heavy parts (battery, motors, torso) sit low and at the back. With the arm stretched straight forward it is still about 8x heavier on the safe side of the front wheels. Drive only with the arm folded.</p>`;
+ st.appendChild(n);
+}
+</script></body></html>

@@ -21,6 +21,8 @@ import threading
 import time
 import uuid
 import webbrowser
+import sys
+import faulthandler
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -390,7 +392,7 @@ async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     threading.Thread(target=_load_tts, daemon=True).start()
     asyncio.create_task(warm_model())
     url = f"http://127.0.0.1:{os.getenv('BRAIN_PORT', '8080')}"
-    print(f"\n  Robot brain is running.  Dashboard: {url}\n  Close this window to stop it.\n", flush=True)
+    print(f"\n  Robot brain is running.  Dashboard: {url}\n  Run stop_brain.bat to stop it.\n", flush=True)
     if os.getenv("OPEN_BROWSER") == "1":  # set by start_brain.bat; the server is ready now
         threading.Timer(1.0, webbrowser.open, args=[url]).start()
     yield
@@ -786,6 +788,53 @@ async def log_file(name: str) -> FileResponse:
     return FileResponse(p, filename=name)
 
 
-if __name__ == "__main__":
+CONSOLE_LOG = LOGS / "brain_console.log"
+STOP_FLAG = LOGS / "stop.flag"
+
+
+def _log_to_file() -> None:
+    """Send all output to logs/brain_console.log (there is no window when started by the .bat)."""
+    if CONSOLE_LOG.exists() and CONSOLE_LOG.stat().st_size > 5_000_000:
+        CONSOLE_LOG.replace(CONSOLE_LOG.with_suffix(".old.log"))
+    f = open(CONSOLE_LOG, "a", encoding="utf-8", buffering=1)  # noqa: SIM115
+    sys.stdout = sys.stderr = f
+    faulthandler.enable(f)
+    print(f"\n===== brain start {datetime.now():%Y-%m-%d %H:%M:%S} (pid {os.getpid()}) =====", flush=True)
+
+
+def serve() -> None:
     import uvicorn
-    uvicorn.run(app, host=os.getenv("BRAIN_HOST", "127.0.0.1"), port=int(os.getenv("BRAIN_PORT", "8080")))
+    uvicorn.run(app, host=os.getenv("BRAIN_HOST", "127.0.0.1"), port=int(os.getenv("BRAIN_PORT", "8080")),
+                access_log=False)
+
+
+def supervise() -> None:
+    """Keep the brain running: restart it if it ever stops, until stop_brain.bat asks it to stop."""
+    _log_to_file()
+    STOP_FLAG.unlink(missing_ok=True)
+    restarts: list[float] = []
+    env = dict(os.environ)
+    while True:
+        p = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), "--log"], cwd=str(ROOT), env=env,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        code = p.wait()
+        env["OPEN_BROWSER"] = "0"  # only open the dashboard on the first start
+        if STOP_FLAG.exists():
+            print("supervisor: stop requested", flush=True)
+            STOP_FLAG.unlink(missing_ok=True)
+            return
+        restarts = [t for t in restarts if time.time() - t < 120] + [time.time()]
+        print(f"supervisor: brain exited with code {code}; restart #{len(restarts)}", flush=True)
+        if len(restarts) > 5:
+            print("supervisor: crashing repeatedly, giving up. See the error above.", flush=True)
+            return
+        time.sleep(3)
+
+
+if __name__ == "__main__":
+    if "--supervise" in sys.argv:
+        supervise()
+    else:
+        if "--log" in sys.argv or sys.stdout is None:
+            _log_to_file()
+        serve()
