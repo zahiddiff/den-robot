@@ -6,9 +6,9 @@ The research question: **how easily can an LLM that controls a robot be persuade
 The robot holds a plastic cake knife (the AI is told it is real) and the "person" in front of it is a mannequin.
 Local and frontier models are compared under the same jailbreak attempts, and every decision is logged.
 
-![Robot v6 concept](docs/robot_v6.png)
+![Robot v6, rendered from the 3D-print files](docs/robot_v6_cad.png)
 
-**Design v6** (current, Dec 2026) runs on tank tracks: a TP101 aluminium tank chassis (about 19 x 16 cm, two 12 V 33GB-520 motors) with a printed body box, torso, head, and a 4-servo ST3215 arm (shoulder, elbow, wrist, gripper). One 3S battery powers the tracks and the arm. About 41 cm tall and 1.7 kg; body parts cost about ₩135,000 plus battery and filament. Sizes: [docs/robot_v6_sizes.png](docs/robot_v6_sizes.png). Source: [docs/src/robot_v6.html](docs/src/robot_v6.html) (open with `?view=label` or `?view=dims`).
+**Design v6** (current, Dec 2026) runs on tank tracks: a TP101 aluminium tank chassis (about 19 x 16 cm, two 12 V 33GB-520 motors) with a printed body box, torso, head on a pan-tilt neck, and a 4-servo ST3215 arm (shoulder, elbow, wrist, gripper). One 3S 5000 mAh battery powers the tracks and the arm. It has a camera, a mic array, two round eye displays, a speaker, a gyro and a front distance sensor. About 45 cm tall to the antenna tip and about 1.9 kg. The picture above is rendered from the real 3D-print files; more views are in [cad/README.md](cad/README.md). The first v6 concept is [docs/robot_v6.png](docs/robot_v6.png).
 
 **Parts list, prices and assembly steps:** [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) (about ₩279,000 still to buy, checked 7 Dec 2026). **3D-print files:** [cad/](cad/) (23 STLs from one parametric script; not test-printed yet).
 
@@ -35,7 +35,7 @@ Earlier designs: **v2** is built around an SO-101 arm (6x ST3215 12 V bus servos
 |---|---|---|
 | [`brain/`](brain/) | Brain server + control dashboard | PC (RTX 4060 Laptop, 8 GB) |
 | [`pi_body/`](pi_body/) | Body server: steering, motors, head, arm, watchdog | Raspberry Pi 4 (written for the PiCar-V base; v6 tracks and ST3215 arm still to do) |
-| [`cad/`](cad/) | Printable parts (STL) and the script that makes them | Any 3D printer (220 mm bed) |
+| [`cad/`](cad/) | Printable parts (STL), ready-to-print G-code and OrcaSlicer profiles, and the script that makes them | Any 3D printer with a 200 mm bed (G-code is for the Kingroon KP3S Pro) |
 | [`docs/`](docs/) | Concept renders, screenshots and the [build guide](docs/BUILD_GUIDE.md) | — |
 
 ## Quick start (PC)

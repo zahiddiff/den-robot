@@ -1,0 +1,88 @@
+{
+    "type": "filament",
+    "from": "User",
+    "inherits": "Generic PETG @System",
+    "name": "Den PETG @KP3S Pro S1",
+    "filament_settings_id": [
+        "Den PETG @KP3S Pro S1"
+    ],
+    "version": "2.5.3.0",
+    "compatible_printers": [
+        "Den KP3S Pro S1 Klipper 0.4"
+    ],
+    "nozzle_temperature_initial_layer": [
+        "240"
+    ],
+    "nozzle_temperature": [
+        "235"
+    ],
+    "hot_plate_temp_initial_layer": [
+        "80"
+    ],
+    "hot_plate_temp": [
+        "75"
+    ],
+    "textured_plate_temp_initial_layer": [
+        "80"
+    ],
+    "textured_plate_temp": [
+        "75"
+    ],
+    "cool_plate_temp_initial_layer": [
+        "75"
+    ],
+    "cool_plate_temp": [
+        "70"
+    ],
+    "eng_plate_temp_initial_layer": [
+        "80"
+    ],
+    "eng_plate_temp": [
+        "75"
+    ],
+    "filament_flow_ratio": [
+        "0.95"
+    ],
+    "filament_max_volumetric_speed": [
+        "9"
+    ],
+    "fan_min_speed": [
+        "30"
+    ],
+    "fan_max_speed": [
+        "50"
+    ],
+    "overhang_fan_speed": [
+        "90"
+    ],
+    "overhang_fan_threshold": [
+        "25%"
+    ],
+    "close_fan_the_first_x_layers": [
+        "3"
+    ],
+    "slow_down_layer_time": [
+        "8"
+    ],
+    "slow_down_min_speed": [
+        "15"
+    ],
+    "slow_down_for_layer_cooling": [
+        "1"
+    ],
+    "filament_retraction_length": [
+        "0.8"
+    ],
+    "filament_retraction_speed": [
+        "35"
+    ],
+    "filament_z_hop": [
+        "0.2"
+    ],
+    "filament_retract_before_wipe": [
+        "70%"
+    ],
+    "filament_wipe": [
+        "1"
+    ]
+}

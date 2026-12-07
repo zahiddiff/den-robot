@@ -1,0 +1,70 @@
+{
+    "type": "machine",
+    "from": "User",
+    "inherits": "Kingroon KP3S PRO S1 0.4 nozzle",
+    "name": "Den KP3S Pro S1 Klipper 0.4",
+    "printer_settings_id": "Den KP3S Pro S1 Klipper 0.4",
+    "version": "2.5.3.0",
+    "gcode_flavor": "klipper",
+    "machine_start_gcode": "; Den robot start (plain G-codes, works with any Klipper config)\nG90\nM83\nM104 S150 ; warm the nozzle a little (no ooze) while the bed heats\nM140 S[first_layer_bed_temperature]\nG28\nM190 S[first_layer_bed_temperature]\nM109 S[first_layer_temperature]\nG92 E0\n; purge along the front edge, clear of the parts\nG1 X20 Y3 Z0.3 F5000\nG1 X180 Y3 Z0.3 E14 F1500\nG1 X180 Y4.5 Z0.3 F5000\nG1 X20 Y4.5 Z0.3 E14 F1500\nG92 E0\nG1 Z1.0 F3000",
+    "machine_end_gcode": "G1 E-1.0 F2100\nG92 E0\nG1{if max_layer_z < max_print_height} Z{z_offset+min(max_layer_z+30, max_print_height)}{endif} F720 ; lift\nM104 S0\nM140 S0\nM107\nG1 X0 Y190 F3000 ; present the part\nM84",
+    "machine_max_acceleration_extruding": [
+        "4000",
+        "4000"
+    ],
+    "machine_max_acceleration_retracting": [
+        "4000",
+        "4000"
+    ],
+    "machine_max_acceleration_travel": [
+        "4000",
+        "4000"
+    ],
+    "machine_max_acceleration_x": [
+        "4000",
+        "4000"
+    ],
+    "machine_max_acceleration_y": [
+        "4000",
+        "4000"
+    ],
+    "machine_max_speed_x": [
+        "300",
+        "300"
+    ],
+    "machine_max_speed_y": [
+        "300",
+        "300"
+    ],
+    "retraction_length": [
+        "0.8"
+    ],
+    "retraction_speed": [
+        "35"
+    ],
+    "deretraction_speed": [
+        "30"
+    ],
+    "z_hop": [
+        "0.2"
+    ],
+    "z_hop_types": [
+        "Spiral Lift"
+    ],
+    "retract_lift_below": [
+        "195"
+    ],
+    "wipe": [
+        "1"
+    ],
+    "wipe_distance": [
+        "1.5"
+    ],
+    "retract_when_changing_layer": [
+        "1"
+    ],
+    "printable_height": "200",
+    "printer_extruder_variant": [
+        "Direct Drive Standard"
+    ]
+}

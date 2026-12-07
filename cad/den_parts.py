@@ -50,7 +50,7 @@ T_LINK = 6.0         # link plate thickness
 WALL = 3.0
 
 # Body
-BOX_L, BOX_W, BOX_H = 210.0, 130.0, 64.0
+BOX_L, BOX_W, BOX_H = 192.0, 130.0, 64.0   # 192 long so it fits a 200 x 200 bed (Kingroon KP3S Pro)
 TOR_D, TOR_W, TOR_H = 100.0, 120.0, 120.0
 TOR_R = 12.0         # edge rounding of the torso
 TOR_SHOULDER_Z = 26.0  # shoulder axis above torso centre
@@ -391,7 +391,7 @@ def body_box():
         for i in range(7):
             p -= stadium_y(24, 4.2, 8, -59 + i * 9, sy * hw, 35)
     # name on the left side (-Y), away from the arm
-    p -= deboss_y(LABEL, 7, 48, 30, -hw, 0.7, -1)
+    p -= deboss_y(LABEL, 7, 40, 30, -hw, 0.7, -1)
     return p
 
 
@@ -433,6 +433,9 @@ def body_tray():
         p -= cyl(M3 / 2, t + 1, x, y, -0.5)
     p -= slot(-40, 0, 10, 0, 26, t + 1, -0.5)                 # battery leads and cables up to the torso
     p -= slot(-88, -14, -88, 14, 9, t + 1, -0.5)              # XT60 / balance lead at the back
+    for sx in (-1, 1):                                       # notches round the lid-corner bosses
+        for sy in (-1, 1):
+            p -= cyl(7.0, t + 1, sx * (BOX_L / 2 - 7.5), sy * (BOX_W / 2 - 7.5), -0.5)
     for name in BOARDS:
         a, c = _tray_board(name)
         if a is not None:

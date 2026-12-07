@@ -28,9 +28,9 @@ The script gives every part the same finish, so the robot looks like one product
 - **Edges:** the top edges (as printed) are rounded by 0.8 mm and the bottom edge gets a 0.4 mm chamfer, which also stops the first layer bulging ("elephant's foot"). Neither adds overhangs.
 - **Shapes:** the torso front and both head halves have rounded faces (5 mm and 4 mm). The body box has a chamfered bottom edge.
 - **Details:** a round hexagonal speaker grille with a shallow ring around it, bezels round the status lights and headlights, side vents set into recessed panels, and a recessed window for the distance sensor.
-- **Name:** "DEN OF BUILDERS" is set 0.7 mm into the left side of the body box and the outside of the torso back (the `LABEL` parameter).
+- **Name:** "DEN OF BUILDERS" is set 0.7 mm into the left side of the body box and the outside of the torso back (the `LABEL` parameter). In white plastic it only shows by its shadow, so fill it with a black or green paint pen (or acrylic paint) and wipe the surface clean with a cloth before the paint dries; only the letters keep the colour. Do the same for "E-STOP" on the torso back.
 
-For the conference, print the white parts at 0.16 mm layers if you have time, and sand the bed-side edges lightly.
+The ready-made G-code prints every visible part at 0.12 mm layers. Sand the bed-side edges lightly after printing.
 
 ## Print the two gauges first
 
@@ -58,13 +58,13 @@ cd cad
 
 The venv is kept under your home folder because a long project path breaks the CAD library's DLLs on Windows.
 
-To see the robot, open `preview.html` and add one of these to the address: `?view=assembly`, `?view=left`, `?view=box`, `?view=arm`, `?view=neck` or `?view=parts`.
+To see the robot, open `preview.html` and add one of these to the address: `?view=hero` (the labelled picture in the main README), `?view=assembly`, `?view=left`, `?view=box`, `?view=arm`, `?view=neck` or `?view=parts`.
 
 The script also cleans each STL (it merges duplicate points and removes zero-size triangles) and prints `watertight=True` for each part. It needs `trimesh` for that.
 
 ## What to print
 
-Use PETG, 0.2 mm layers, 4 walls, and 25 % infill (40 % for the arm parts). The weights below are rough.
+Use PETG, 4 walls, and 25 % infill (40 % for the arm parts). For the Kingroon KP3S Pro there is ready-to-print G-code; see [Ready-to-print G-code](#ready-to-print-g-code-kingroon-kp3s-pro-klipper-petg) below. The weights below are rough.
 
 | File | Qty | Colour | Size (mm) | Supports | Notes |
 |---|---:|---|---|---|---|
@@ -76,8 +76,8 @@ Use PETG, 0.2 mm layers, 4 walls, and 25 % infill (40 % for the arm parts). The 
 | arm_fore | 1 | white | 121 × 31 × 46 | yes, under the channel roof | Same as arm_upper |
 | arm_wrist_gripper | 1 | green | 140 × 34 × 46 | yes | Fixed jaw with the knife groove |
 | arm_jaw_moving | 1 | green | 84 × 28 × 6 | no | |
-| body_box | 1 | white | 210 × 130 × 64 | no | Needs a bed of at least 220 mm |
-| body_lid | 1 | green | 210 × 130 × 5 | no | Prints upside down (locating lip on top) |
+| body_box | 1 | white | 192 × 130 × 64 | no | Fits a 200 × 200 mm bed |
+| body_lid | 1 | green | 192 × 130 × 5 | no | Prints upside down (locating lip on top) |
 | body_tray | 1 | any | 184 × 108 × 9 | no | Hidden in the box. Print it after measuring your boards (see below) |
 | torso_shell | 1 | white | 120 × 120 × 100 | no | Front face on the bed. About 5 h. |
 | torso_back | 1 | white | 120 × 120 × 10 | no | |
@@ -93,6 +93,59 @@ Use PETG, 0.2 mm layers, 4 walls, and 25 % infill (40 % for the arm parts). The 
 | head_antenna | 1 | any | 14 × 14 × 56 | no | Glue on |
 
 About 0.8 kg in all: roughly 0.55 kg white, 0.2 kg green and 10 g black.
+
+## Ready-to-print G-code (Kingroon KP3S Pro, Klipper, PETG)
+
+The `gcode/` folder has one file per part, sorted into the same colour folders as `stl/`. Upload a file through Mainsail or Fluidd and print it. Each file was sliced from the STL as it is now, so if you change the script (after measuring your boards or speaker, for example), slice that part again.
+
+**OrcaSlicer profiles** are in `orca/`. Import them with *File → Import → Import Configs*, or copy them into `%APPDATA%\OrcaSlicer\user\default\` (`machine`, `filament`, `process`) and restart Orca. They build on Orca's own "Kingroon KP3S PRO S1 0.4 nozzle" profile.
+
+| Profile | Used for | Main settings |
+|---|---|---|
+| Den KP3S Pro S1 Klipper 0.4 | printer | Klipper G-code, 200 × 200 × 200 mm, purge line along the front edge, 0.8 mm retraction with 0.2 mm spiral Z-hop |
+| Den PETG @KP3S Pro S1 | filament | 240 °C first layer then 235 °C, bed 80 °C then 75 °C, fan 30–50 % (off for the first 3 layers), 9 mm³/s max flow, flow ratio 0.95 |
+| Den PETG 0.12 Showcase | every visible part | 0.12 mm layers, 4 walls, 7 top / 5 bottom layers, 25 % gyroid, outer wall 40 mm/s, scarf seam, elephant-foot compensation |
+| Den PETG 0.12 Arm (supports) | arm_upper, arm_fore, arm_wrist_gripper, neck_yoke | As Showcase plus 40 % infill and tree supports |
+| Den PETG 0.20 Draft | gauges, body_tray, arm_shoulder_backer | 0.20 mm layers, faster; these are hidden or test parts |
+
+The antenna was sliced with a 5 mm brim because it is tall and thin. Nothing else has a brim.
+
+**Print times** (Orca's estimates, about 74 h and 850 g in all):
+
+| Part | Time | PETG |
+|---|---|---:|
+| body_box | 17 h 35 min | 185 g |
+| torso_shell | 15 h 12 min | 181 g |
+| head_back | 5 h 05 min | 61 g |
+| body_lid | 4 h 28 min | 60 g |
+| arm_wrist_gripper | 4 h 15 min | 39 g |
+| arm_upper, arm_fore | 3 h 43 min each | 35 g each |
+| head_front | 3 h 15 min | 36 g |
+| torso_back | 2 h 59 min | 36 g |
+| arm_shoulder_mount | 2 h 53 min | 33 g |
+| body_tray | 2 h 31 min | 50 g |
+| neck_yoke | 1 h 21 min | 11 g |
+| neck_collar | 1 h 08 min | 14 g |
+| head_antenna | 1 h 05 min | 4 g |
+| head_mic_cap | 57 min | 13 g |
+| gauge_st3215 | 49 min | 13 g |
+| neck_head_plate | 44 min | 6 g |
+| arm_jaw_moving | 40 min | 5 g |
+| head_visor | 38 min | 7 g |
+| torso_side_cap | 29 min | 6 g |
+| arm_shoulder_backer | 27 min | 10 g |
+| head_ear_x2 | 17 min | 3 g |
+| gauge_mg90s | 11 min | 3 g |
+
+If time is short, re-slice body_box and torso_shell with 0.16 mm layers. That saves about 8 hours between them, and they still look good.
+
+**Before the first print:**
+1. **Dry the PETG** (65 °C for 4–6 h) if the roll has been open. Wet PETG strings and pops.
+2. **Bed:** the files assume the textured PEI sheet. On a smooth PEI sheet, wipe on a thin layer of glue stick first; PETG can stick so hard to smooth PEI that it tears the surface.
+3. **Z-offset:** check the first layer of a gauge. It should be slightly squished, with no gaps between the lines.
+4. **Bed mesh:** the start G-code uses plain commands only (`G28`, `M190`, `M109`), so it works with any Klipper config. If your Klipper has a saved bed mesh, add `BED_MESH_PROFILE LOAD=default` after `G28` in the printer profile's start G-code and re-slice.
+5. **Calibrate once** with Orca's *Calibration* menu: temperature tower, flow rate, then pressure advance. Put the pressure-advance value in Klipper's `printer.cfg` (`[extruder] pressure_advance`), or in the filament profile, and re-slice.
+6. Print the two gauges first. They check the servo sizes, and they test the profile in under an hour.
 
 ## Screws and small hardware
 

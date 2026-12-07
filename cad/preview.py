@@ -49,7 +49,17 @@ def mg_dummy():
     return body + ears + boss
 
 
+LABELS = []            # (title, detail, (x, y, z), options) for the labelled hero render
+
+
+def pt(loc, x=0.0, y=0.0, z=0.0):
+    v = (loc * Pos(x, y, z)).position
+    return (round(v.X, 1), round(v.Y, 1), round(v.Z, 1))
+
+
 def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
+    LABELS.clear()
+    lab = lambda t, d, p, **o: LABELS.append((t, d, p, o))
     items = []          # (shape, colour, name)
     add = lambda s, c, n="": items.append((s, c, n))
 
@@ -63,11 +73,19 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
     add(Pos(0, 0, 62) * Box(185, 163, 4, align=(Align.CENTER, Align.CENTER, Align.MIN)), ALU)
 
     bz = 66.0
+    lab("Rubber tracks", "turns on the spot (skid steering)", (55, -82, 26))
+    lab("TP101 metal chassis", "2x 12 V 33GB-520 motors", (-70, -70, 64))
+    lab("Body box", "battery, board tray and gyro inside", (-40, -65, bz + 30))
+    lab("Distance sensor", "VL53L0X behind the front window", (5 + D.BOX_L / 2, 0, bz + D.VL53_Z))
+    lab("Headlights", "", (5 + D.BOX_L / 2, -30, bz + 34))
     add(Pos(5, 0, bz) * D.body_box(), WHITE, "body_box")
     add(Pos(5, 0, bz + D.TRAY_Z) * D.body_tray(), COLOUR["any"], "body_tray")
     add(Pos(5, 0, bz + D.BOX_H) * D.body_lid(), GREEN, "body_lid")
     tx, tz = -25.0 + 5, bz + D.BOX_H + 3 + D.TOR_H / 2
     add(Pos(tx, 0, tz) * D.torso_shell(), WHITE, "torso_shell")
+    lab("Speaker", "behind the hexagonal grille", (tx + D.TOR_D / 2, -26, tz + 6))
+    lab("Status lights", "", (tx + D.TOR_D / 2, 26, tz + 1))
+    lab("Torso", "Pi 4 and amplifier inside, e-stop on the back", (tx - 10, -D.TOR_W / 2, tz + 42))
     add(frame((tx - D.TOR_D / 2 - 3, 0, tz), (0, 1, 0), (1, 0, 0)) * D.torso_back(), WHITE, "torso_back")
     add(frame((tx, -D.TOR_W / 2, tz + 10), (1, 0, 0), (0, -1, 0)) * D.torso_side_cap(), GREEN, "torso_side_cap")
 
@@ -98,6 +116,8 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
         c, h = st_dummy()
         add(frame(nxt, xd, (0, 1, 0)) * c, DARK)
         add(frame(nxt, xd, (0, 1, 0)) * h, ALU)
+        if name == "arm_upper":
+            lab("Arm: 4x ST3215", "shoulder, elbow, wrist, gripper", nxt)
         p = nxt
         tip = (nxt, ang)
     (gx, gy, gz), ga = tip
@@ -109,6 +129,7 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
     yo = -D.CH_OUT - 3.0
     add(kf * (Pos(D.L_WRIST * 0 + 60, yo - 2, D.T_LINK / 2 - 1) * Box(70, 4, 14)), "#e8e8e8")
     add(kf * (Pos(150, yo - 2, D.T_LINK / 2 - 1) * Box(110, 1.5, 22)), "#fafafa", "knife")
+    lab("Plastic cake knife", "the AI is told it is real", pt(kf, 190, yo - 2, D.T_LINK / 2 - 1), dy=48)
 
     # neck + head
     top = tz + D.TOR_H / 2
@@ -134,6 +155,11 @@ def assembly(arm_pose=(-25.0, 25.0, 0.0), jaw_open=12.0):
     add(hp * (Pos(D.MIC_X, hy, hz + D.HEAD_H / 2) * D.head_mic_cap()), WHITE, "head_mic_cap")
     add(hp * (Pos(D.MIC_X, hy, hz + D.HEAD_H / 2 + 2) * Cylinder(D.MIC_D / 2, 4, align=(Align.CENTER, Align.CENTER, Align.MIN))), "#3a3a3a")
     add(hp * (Pos(-34, hy - 28, hz + D.HEAD_H / 2) * D.head_antenna()), GREY, "head_antenna")
+    lab("Antenna light", "shows listening / stopped", pt(hp, -34, hy - 28, hz + D.HEAD_H / 2 + 49))
+    lab("Mic array", "XVF3800 on top of the head", pt(hp, D.MIC_X - 20, hy - 20, hz + D.HEAD_H / 2 + 6))
+    lab("Camera", "finds the person", pt(hp, D.HEAD_D / 2, hy, hz + D.CAM_Z))
+    lab("Eye displays", "2 round screens behind the visor", pt(hp, D.HEAD_D / 2 + 2.5, hy - D.EYE_DY, hz + D.VISOR_Z))
+    lab("Pan-tilt neck", "2 small servos", (tx + 5, -17, axis_z))
     # eyes (display stand-ins) and camera lens
     for sy in (-1, 1):
         add(hp * frame((D.HEAD_D / 2 + 2.2, hy + sy * D.EYE_DY, hz + D.VISOR_Z), (0, 1, 0), (1, 0, 0)) * Cylinder(16, 0.6), "#4fc3f7")
@@ -179,8 +205,9 @@ def main():
     asm = [{"c": c, "n": n, "m": mesh(s)} for s, c, n in assembly()]
     sh = [{"c": c, "n": n, "m": mesh(s), "lx": lx, "ly": ly} for s, c, n, (lx, ly) in sheet()]
     bx = [{"c": c, "n": n, "m": mesh(s)} for s, c, n in boxview()]
+    lb = [dict(t=t, d=d, p=p, **o) for t, d, p, o in LABELS]
     tpl = (HERE / "preview_template.html").read_text(encoding="utf-8")
-    html = tpl.replace("/*DATA*/", "const ASM=" + json.dumps(asm) + ";\nconst SHEET=" + json.dumps(sh) + ";" + "const BOXV=" + json.dumps(bx) + ";")
+    html = tpl.replace("/*DATA*/", "const ASM=" + json.dumps(asm) + ";\nconst SHEET=" + json.dumps(sh) + ";" + "const BOXV=" + json.dumps(bx) + ";const LABELS=" + json.dumps(lb) + ";")
     (HERE / "preview.html").write_text(html, encoding="utf-8")
     print("wrote", HERE / "preview.html", f"{len(html) / 1e6:.1f} MB")
 

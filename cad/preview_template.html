@@ -4,6 +4,9 @@
 #t{position:absolute;left:24px;top:16px;font-size:26px;font-weight:600;color:#222}
 #s{position:absolute;left:24px;top:52px;font-size:16px;color:#555}
 .l{position:absolute;font-size:13px;color:#333;transform:translate(-50%,0);white-space:nowrap}
+.hl{position:absolute;font-size:17px;color:#222;white-space:nowrap;line-height:1.15}.hl small{display:block;font-size:12.5px;color:#777}
+.hl.r{text-align:left}.hl.lft{text-align:right;transform:translate(-100%,0)}
+svg{position:absolute;left:0;top:0}
 </style></head><body><div id="t"></div><div id="s"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -34,6 +37,31 @@ if(VIEW==='parts'){
   e.style.left=((p.x+1)/2*W)+'px';e.style.top=((1-p.y)/2*H)+'px';document.body.appendChild(e)});
  T.textContent='Den robot v6: printed parts (as they sit on the print bed)';
  S.textContent=SHEET.length+' STL files in cad/stl. Colours: white, green, black = filament colour; yellow = any colour (gauges, hidden parts).';
+}else if(VIEW==='hero'){
+ scene.background=new THREE.Color(0xf5f4f0);
+ const g=addAll(ASM);
+ const gd=new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshBasicMaterial({color:0xe7e5df}));
+ gd.scale.set(175,135,1);gd.position.set(5,0,0.5);scene.add(gd);
+ persp(new THREE.Vector3(60,0,205),[0.95,-0.85,0.32],900,30);
+ r.render(scene,cam);
+ T.textContent='Den of Builders robot v6';T.style.left='50%';T.style.transform='translate(-50%,0)';
+ S.textContent='Rendered from the 3D-print files in cad/ (tank tracks, 4-servo ST3215 arm)';S.style.left='50%';S.style.transform='translate(-50%,0)';
+ const pts=LABELS.map(o=>{const v=new THREE.Vector3(...o.p).project(cam);return {o,x:(v.x+1)/2*W,y:(1-v.y)/2*H}});
+ const cx=W*0.5, colL=W*0.235, colR=W*0.745, gap=50;
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('width',W);svg.setAttribute('height',H);document.body.appendChild(svg);
+ ['L','R'].forEach(side=>{
+  const list=pts.filter(p=>(p.o.side||(p.x<cx?'L':'R'))===side).sort((a,b)=>a.y-b.y);
+  let last=95; list.forEach(p=>{p.ly=Math.max(p.y+(p.o.dy||0),last+gap);last=p.ly});
+  const over=last-(H-40); if(over>0){list.forEach(p=>p.ly-=over)}
+  list.forEach(p=>{
+   const lx=side==='L'?colL:colR;
+   const ln=document.createElementNS('http://www.w3.org/2000/svg','polyline');
+   ln.setAttribute('points',`${p.x},${p.y} ${side==='L'?lx+10:lx-10},${p.ly} ${lx},${p.ly}`);
+   ln.setAttribute('fill','none');ln.setAttribute('stroke','#8a8a8a');ln.setAttribute('stroke-width','1.2');svg.appendChild(ln);
+   const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('cx',p.x);dot.setAttribute('cy',p.y);dot.setAttribute('r',3.2);dot.setAttribute('fill','#1f9d55');svg.appendChild(dot);
+   const e=document.createElement('div');e.className='hl '+(side==='L'?'lft':'r');
+   e.innerHTML=p.o.t+(p.o.d?'<small>'+p.o.d+'</small>':'');
+   e.style.left=(side==='L'?lx-6:lx+6)+'px';e.style.top=(p.ly-11)+'px';document.body.appendChild(e)})});
 }else if(VIEW==='box'){
  addAll(BOXV);persp(new THREE.Vector3(0,0,30),[0.75,-0.8,1.1],520,30);
  T.textContent='Inside the body box: battery on the floor, boards on the tray above it';
