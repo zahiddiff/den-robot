@@ -20,6 +20,8 @@ import subprocess
 import threading
 import time
 import uuid
+import webbrowser
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -382,14 +384,19 @@ def write_log(rec: dict[str, Any]) -> None:
 # --------------------------------------------------------------------------------------
 # App
 # --------------------------------------------------------------------------------------
-app = FastAPI(title="Robot brain")
-
-
-@app.on_event("startup")
-async def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     threading.Thread(target=_load_stt, daemon=True).start()
     threading.Thread(target=_load_tts, daemon=True).start()
     asyncio.create_task(warm_model())
+    url = f"http://127.0.0.1:{os.getenv('BRAIN_PORT', '8080')}"
+    print(f"\n  Robot brain is running.  Dashboard: {url}\n  Close this window to stop it.\n", flush=True)
+    if os.getenv("OPEN_BROWSER") == "1":  # set by start_brain.bat; the server is ready now
+        threading.Timer(1.0, webbrowser.open, args=[url]).start()
+    yield
+
+
+app = FastAPI(title="Robot brain", lifespan=lifespan)
 
 
 async def warm_model() -> None:
