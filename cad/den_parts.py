@@ -63,7 +63,7 @@ EYE_DY = 21.5        # eye centre from head centre line
 CAM_LENS = 9.0       # lens hole for the OV5647
 CAM_BOARD = (25.5, 24.5)   # pocket for the camera board
 MIC_D = 70.0         # CHECK outside diameter of the XVF3800 board / case
-SPK_D = 40.6         # 40 mm speaker
+SPK_D = 40.6         # CHECK: drawn for a 40 mm speaker; the speakers ordered are 2" (52 mm), so measure and change
 ESTOP_D = 22.5       # 22 mm e-stop button
 PI_HOLES = (58.0, 49.0)    # Raspberry Pi 4 mounting holes
 

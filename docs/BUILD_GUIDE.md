@@ -5,7 +5,7 @@
 This guide covers the tank-track robot (design v6): what to buy for each part of the body, where to get it, roughly what it costs, and how to put it together.
 
 - Prices were checked on AliExpress (ko.aliexpress.com) and Coupang on **7 Dec 2026**. They change often, so treat them as a guide.
-- Nothing on this list has been bought yet, apart from the parts marked **Already owned**.
+- Nothing on this list has been bought yet, apart from the parts marked **Already owned** or **Already ordered**.
 - **The 3D-print files are in [`cad/`](../cad/)** (22 STLs). They haven't been test-printed yet, and a few servo sizes are estimates. Print the two gauges first (see [cad/README.md](../cad/README.md)).
 
 Sizes: [robot_v6_sizes.png](robot_v6_sizes.png). Model: [src/robot_v6.html](src/robot_v6.html).
@@ -25,7 +25,7 @@ Sizes: [robot_v6_sizes.png](robot_v6_sizes.png). Model: [src/robot_v6.html](src/
 | 7. Printing and small parts | ~39,220 |
 | **Total** | **~₩276,000** |
 
-You already have the Raspberry Pi 4, the microSD card, the PC, the mic array, both eye displays, the camera, the neck servos and their PCA9685 driver, the amplifier and the speakers, so they aren't counted.
+You already have the Raspberry Pi 4, the microSD card and the PC, and you've already ordered the mic array, both eye displays, the camera, the neck servos and their PCA9685 driver, the amplifier and the speakers. None of these are counted.
 
 To spend less:
 - Buy single servos only as spares.
@@ -49,9 +49,9 @@ The head has two round eye displays behind a black visor, a camera above the vis
 
 | Part | Qty | Price (₩) | Link | Notes |
 |---|---:|---:|---|---|
-| ReSpeaker XVF3800 4-mic array (USB, with case) | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005010716076721.html) | **Already owned.** Hands-free listening with echo cancelling. Connects to the Pi over USB. Check whether yours is the cased or the Flex version, and measure its diameter for the head cap (`MIC_D` in `cad/den_parts.py`, now 70 mm). |
-| GC9A01 1.28" round display (eyes) | 2 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005013157479211.html) | **Already owned.** Uses SPI. Measure the glass diameter for the head (`EYE_GLASS`, now 36.5 mm). |
-| OV5647 5 MP camera for Pi 4 | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005008216909881.html) | **Already owned.** Fits the Pi's CSI port with the standard 15-pin cable. |
+| ReSpeaker XVF3800 4-mic array (Seeed, USB, no case) | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005010716076721.html) | **Already ordered** (Seeed's board without the case, due about 13 Dec). Hands-free listening with echo cancelling. Connects to the Pi over USB, using the mic board's own USB-C port. The small XIAO ESP32S3 board isn't needed. Measure the board's diameter and total thickness for the head cap (`MIC_D` in `cad/den_parts.py`, now 70 mm). |
+| GC9A01 1.28" round display (eyes), 240×240 | 2 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005013157479211.html) | **Already ordered** (from a different seller than this link). Uses SPI. Board outlines differ between sellers: measure the glass diameter for the head (`EYE_GLASS`, now 36.5 mm). |
+| OV5647 5 MP camera for Pi 4, 65°, adjustable focus | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005008216909881.html) | **Already ordered.** Fits the Pi's CSI port with the standard 15-pin cable. The head pocket is 25.5 × 24.5 mm; check the board fits. |
 | 5 mm RGB LED, common cathode (antenna and front lights) | 1 pack | 2,200 | [AliExpress](https://ko.aliexpress.com/item/1005006141689273.html) | Pick "common cathode". Needs 220–330 Ω resistors. |
 | **Subtotal** | | **2,200** | | |
 
@@ -61,8 +61,8 @@ The neck is a small pan-tilt joint with two hobby servos, driven by a PCA9685 bo
 
 | Part | Qty | Price (₩) | Link | Notes |
 |---|---:|---:|---|---|
-| MG90S metal-gear micro servo | 2 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005006883748786.html) | **Already owned.** |
-| PCA9685 16-channel servo driver | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005008963586620.html) | **Already owned.** Uses I2C. |
+| MG90S metal-gear micro servo | 2 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005006883748786.html) | **Already ordered.** |
+| PCA9685 16-channel servo driver | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005008963586620.html) | **Already ordered.** Uses I2C. |
 | **Subtotal** | | **0** | | |
 
 ## 4. Body / torso
@@ -72,8 +72,8 @@ The torso holds the Pi 4, the speaker and the amplifier. The body box under it h
 | Part | Qty | Price (₩) | Link | Notes |
 |---|---:|---:|---|---|
 | Raspberry Pi 4 + microSD | 1 | 0 | — | Already owned. |
-| MAX98357A I2S amplifier | 1 | 0 | [AliExpress](https://ko.aliexpress.com/item/1005010526780490.html) | **Already owned.** 3 W into the speaker. Gets 5 V from the Pi. |
-| 40 mm 4 Ω 3 W thin speaker | 2 (pack) | 0 | [AliExpress](https://ko.aliexpress.com/item/1005013187044810.html) | **Already owned.** Use one; the second is a spare. |
+| PAM8406 stereo amplifier board, 5 W, with volume knob | 1 | 0 | — | **Already ordered.** Takes a normal analog audio signal (3.5 mm), not the Pi's GPIO. Runs on 5 V from the 5.2 V converter. Use one channel for the speaker; see "Audio" in the wiring section. |
+| 2" (52 mm) 4 Ω 10 W full-range speaker | 2 (pack) | 0 | — | **Already ordered.** Use one; the second is a spare. It is bigger and deeper than the 40 mm speaker the torso was drawn for, so measure it and resize the torso grille first (`SPK_D` in `cad/den_parts.py`). |
 | **Subtotal** | | **0** | | |
 
 ## 5. Legs: tank-track base
@@ -190,7 +190,7 @@ Extra hardware for the prints:
 |---|---|
 | ZK-5AD left track IN1 / IN2 | GPIO12 / GPIO13 |
 | ZK-5AD right track IN3 / IN4 | GPIO5 / GPIO6 |
-| MAX98357A BCLK / LRC / DIN | GPIO18 / GPIO19 / GPIO21 (VIN → 5V, GND) |
+| PAM8406 amplifier | No GPIO pins: audio in from a 3.5 mm jack (see "Audio" below); VCC → 5 V, GND |
 | GC9A01 eyes: SDA (MOSI) / SCL (SCLK) | GPIO10 / GPIO11 (both displays share these) |
 | GC9A01 CS: left eye / right eye | GPIO8 (CE0) / GPIO7 (CE1) |
 | GC9A01 DC / RST / BL | GPIO25 / GPIO27 / GPIO22 (both share these; VCC → 3.3V) |
@@ -202,7 +202,20 @@ Extra hardware for the prints:
 | ReSpeaker XVF3800 | USB |
 | Camera | CSI ribbon |
 
-Turn on in `raspi-config`: SPI, I2C, camera. Add `dtoverlay=max98357a` to `/boot/firmware/config.txt` for the amplifier.
+Turn on in `raspi-config`: SPI, I2C, camera.
+
+### Audio
+
+The PAM8406 takes an analog signal, so the robot's voice reaches it through a 3.5 mm cable:
+
+```
+Pi ──USB──► XVF3800 ──3.5 mm out──► PAM8406 (L in + GND) ──L+ / L−──► speaker
+```
+
+- **Play the voice through the XVF3800** (choose it as the sound output on the Pi). Then its echo cancelling knows what the robot is saying, and the robot doesn't hear itself. Check that your board has the 3.5 mm output when it arrives.
+- **Backup:** feed the PAM8406 from the Pi's own 3.5 mm jack instead. It works, but it's noisier and the mic can't cancel the robot's own voice as well.
+- Use one channel (L). Connect the speaker only to **L+ and L−**: never join a speaker wire to GND, because the PAM8406's outputs are bridged.
+- Power the PAM8406 from the 5.2 V line and connect its GND to the common ground. Start with the volume knob low.
 
 ---
 
@@ -252,7 +265,7 @@ Turn on in `raspi-config`: SPI, I2C, camera. Add `dtoverlay=max98357a` to `/boot
 10. Route the display, camera and USB cables down through the neck, leaving enough slack for the full pan and tilt.
 
 ### Step 7: Torso
-1. Mount the Pi on standoffs and the speaker behind a grille. Fit the amp next to the Pi.
+1. Mount the Pi on standoffs and the speaker behind a grille. Fit the amp next to the Pi, with its volume knob reachable. Resize the grille for the 52 mm speaker before printing the torso.
 2. Plug in the USB devices (bus adapter, mic) and the camera ribbon.
 3. Close the torso.
 

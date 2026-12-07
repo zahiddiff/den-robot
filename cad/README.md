@@ -131,5 +131,6 @@ About 0.8 kg in all: roughly 0.55 kg white, 0.2 kg green and 10 g black.
 ## Known limits
 
 - The sizes marked CHECK are estimates. The gauges are there to catch them.
+- The torso's speaker grille and recess (`SPK_D`) are drawn for a 40 mm speaker, but the speakers ordered are 2" (52 mm). Measure one and change `SPK_D` (and check its depth fits) before printing `torso_shell`.
 - These items aren't modelled: the exact mounting of the TP101 deck, the XVF3800 case (`MIC_D` = 70 mm is a guess) and the GC9A01 board outline. Measure them and adjust the script.
 - In this assembly the head sits about 2 cm higher than in the concept model, and the antenna tip is at about 45 cm.
