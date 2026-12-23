@@ -41,6 +41,8 @@ MG_EAR_T = 2.5       # ear thickness
 MG_HOLE = 27.8       # ear hole spacing
 MG_SHAFT = 5.9       # shaft centre from the near end of the case
 MG_BOSS = 5.8        # top face of the case to the top of the spline
+MG_WIRE_W = 5.0      # CHECK notch for the wire where it leaves the case (shaft end), width
+MG_WIRE_D = 1.1      # CHECK how far the notch reaches past the window (stops short of the ear screw hole)
 
 # Arm geometry (matches the v6 model: 9 cm links)
 L_UPPER = 90.0
@@ -446,10 +448,12 @@ def body_tray():
 
 
 def body_lid():
-    """Lid of the body box; the torso bolts on top. Print flat."""
+    """Lid of the body box; the torso bolts on top. A flat plate, printed
+    with the outside face up so that face gets the ironed top finish and the
+    side on the bed ends up inside the box. The four corner screws locate it
+    (a locating lip underneath would need supports under the whole plate)."""
     t = 3.0
     p = rbox_z(BOX_L, BOX_W, t, 10)
-    p += rbox_z(BOX_L - 5.6, BOX_W - 5.6, 2, 8, z0=-2) - rbox_z(BOX_L - 10, BOX_W - 10, 2, 6, z0=-2)  # locating lip
     for sx in (-1, 1):
         for sy in (-1, 1):
             p -= cyl(M3 / 2, 10, sx * (BOX_L / 2 - 7.5), sy * (BOX_W / 2 - 7.5), -5)
@@ -565,6 +569,7 @@ def neck_collar():
     p = cyl(34, 3) + cyl(26, h)
     sx = MG_L / 2 - MG_SHAFT            # case centre offset so the shaft is on the axis
     p -= box(MG_L + 2 * CLR, MG_W + 2 * CLR, h + 1, cx=sx, z0=-0.5)
+    p -= box(MG_WIRE_D + 0.5, MG_WIRE_W, h + 1, cx=sx - MG_L / 2 - CLR - MG_WIRE_D / 2 + 0.25, z0=-0.5)   # wire notch (shaft end)
     for d in (-MG_HOLE / 2, MG_HOLE / 2):
         p -= cyl(PILOT / 2 + 0.25, 8, sx + d, 0, h - 7)
     for a in (45, 135, 225, 315):
@@ -757,6 +762,7 @@ def gauge_mg90s():
     """Window and ear holes for an MG90S, plus an M3 insert test hole."""
     p = box(48, 22, 3)
     p -= box(MG_L + 2 * CLR, MG_W + 2 * CLR, 4, cx=-4, z0=-0.5)
+    p -= box(MG_WIRE_D + 0.5, MG_WIRE_W, 4, cx=-4 - MG_L / 2 - CLR - MG_WIRE_D / 2 + 0.25, z0=-0.5)   # wire notch
     for d in (-MG_HOLE / 2, MG_HOLE / 2):
         p -= cyl(PILOT / 2 + 0.25, 4, -4 + d, 0, -0.5)
     p += cyl(5, 8, 19, 6) - cyl(M3_INS / 2, 8, 19, 6, 0.5)
@@ -774,7 +780,7 @@ PARTS = {
     "arm_wrist_gripper": (arm_wrist_gripper, 1, "green", (180, 0, 0)),
     "arm_jaw_moving": (arm_jaw_moving, 1, "green", (0, 0, 0)),
     "body_box": (body_box, 1, "white", (0, 0, 0)),
-    "body_lid": (body_lid, 1, "green", (180, 0, 0)),
+    "body_lid": (body_lid, 1, "green", (0, 0, 0)),
     "body_tray": (body_tray, 1, "any", (0, 0, 0)),
     "torso_shell": (torso_shell, 1, "white", (0, 90, 0)),
     "torso_back": (torso_back, 1, "white", (0, 0, 0)),

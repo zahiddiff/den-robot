@@ -30,7 +30,7 @@ The script gives every part the same finish, so the robot looks like one product
 - **Details:** a round hexagonal speaker grille with a shallow ring around it, bezels round the status lights and headlights, side vents set into recessed panels, and a recessed window for the distance sensor.
 - **Name:** "DEN OF BUILDERS" is set 0.7 mm into the left side of the body box and the outside of the torso back (the `LABEL` parameter). In white plastic it only shows by its shadow, so fill it with a black or green paint pen (or acrylic paint) and wipe the surface clean with a cloth before the paint dries; only the letters keep the colour. Do the same for "E-STOP" on the torso back.
 
-The ready-made G-code prints every visible part at 0.12 mm layers. Sand the bed-side edges lightly after printing.
+The ready-made G-code prints every visible part at 0.08 mm layers with ironed tops. Sand the bed-side edges lightly after printing.
 
 ## Print the two gauges first
 
@@ -77,7 +77,7 @@ Use PETG, 4 walls, and 25 % infill (40 % for the arm parts). For the Kingroon KP
 | arm_wrist_gripper | 1 | green | 140 × 34 × 46 | yes | Fixed jaw with the knife groove |
 | arm_jaw_moving | 1 | green | 84 × 28 × 6 | no | |
 | body_box | 1 | white | 192 × 130 × 64 | no | Fits a 200 × 200 mm bed |
-| body_lid | 1 | green | 192 × 130 × 5 | no | Prints upside down (locating lip on top) |
+| body_lid | 1 | green | 192 × 130 × 3 | no | Flat plate, outside face up (ironed); the four corner screws locate it |
 | body_tray | 1 | any | 184 × 108 × 9 | no | Hidden in the box. Print it after measuring your boards (see below) |
 | torso_shell | 1 | white | 120 × 120 × 100 | no | Front face on the bed. About 5 h. |
 | torso_back | 1 | white | 120 × 120 × 10 | no | |
@@ -104,40 +104,42 @@ The `gcode/` folder has one file per part, sorted into the same colour folders a
 |---|---|---|
 | Den KP3S Pro S1 Klipper 0.4 | printer | Klipper G-code, 200 × 200 × 200 mm, purge line along the front edge, 0.8 mm retraction with 0.2 mm spiral Z-hop |
 | Den PETG @KP3S Pro S1 | filament | 240 °C first layer then 235 °C, bed 80 °C then 75 °C, fan 30–50 % (off for the first 3 layers), 9 mm³/s max flow, flow ratio 0.95 |
-| Den PETG 0.12 Showcase | every visible part | 0.12 mm layers, 4 walls, 7 top / 5 bottom layers, 25 % gyroid, outer wall 40 mm/s, scarf seam, elephant-foot compensation |
-| Den PETG 0.12 Arm (supports) | arm_upper, arm_fore, arm_wrist_gripper, neck_yoke | As Showcase plus 40 % infill and tree supports |
+| Den PETG 0.08 Best | every visible part (the G-code uses this) | 0.08 mm layers, 4 walls, 10 top / 7 bottom layers, 25 % gyroid, outer wall and top surface 30 mm/s at 1000 mm/s², ironed top surfaces, scarf seam, elephant-foot compensation |
+| Den PETG 0.08 Best Thick Bottom | body_lid | As Best with 14 bottom layers (1.24 mm), for a solid side on the bed (it faces into the box) |
+| Den PETG 0.08 Best Arm (supports) | arm_upper, arm_fore, arm_wrist_gripper, neck_yoke | As Best plus 40 % infill and tree supports |
+| Den PETG 0.12 Showcase / 0.12 Arm | not used by the G-code | The same at 0.12 mm layers, about half the time, if you ever need a part quickly |
 | Den PETG 0.20 Draft | gauges, body_tray, arm_shoulder_backer | 0.20 mm layers, faster; these are hidden or test parts |
 
 The antenna was sliced with a 5 mm brim because it is tall and thin. Nothing else has a brim.
 
-**Print times** (Orca's estimates, about 74 h and 850 g in all):
+**Print times** (Orca's estimates, about 141 h and 865 g in all):
 
 | Part | Time | PETG |
 |---|---|---:|
-| body_box | 17 h 35 min | 185 g |
-| torso_shell | 15 h 12 min | 181 g |
-| head_back | 5 h 05 min | 61 g |
-| body_lid | 4 h 28 min | 60 g |
-| arm_wrist_gripper | 4 h 15 min | 39 g |
-| arm_upper, arm_fore | 3 h 43 min each | 35 g each |
-| head_front | 3 h 15 min | 36 g |
-| torso_back | 2 h 59 min | 36 g |
-| arm_shoulder_mount | 2 h 53 min | 33 g |
-| body_tray | 2 h 31 min | 50 g |
-| neck_yoke | 1 h 21 min | 11 g |
-| neck_collar | 1 h 08 min | 14 g |
-| head_antenna | 1 h 05 min | 4 g |
-| head_mic_cap | 57 min | 13 g |
-| gauge_st3215 | 49 min | 13 g |
-| neck_head_plate | 44 min | 6 g |
-| arm_jaw_moving | 40 min | 5 g |
-| head_visor | 38 min | 7 g |
-| torso_side_cap | 29 min | 6 g |
-| arm_shoulder_backer | 27 min | 10 g |
-| head_ear_x2 | 17 min | 3 g |
-| gauge_mg90s | 11 min | 3 g |
+| body_box | 33 h 31 min | 187 g |
+| torso_shell | 30 h 02 min | 182 g |
+| head_back | 9 h 51 min | 62 g |
+| body_lid | 10 h 07 min | 67 g |
+| arm_wrist_gripper | 7 h 37 min | 40 g |
+| arm_upper, arm_fore | 6 h 46 min each | 35 g each |
+| head_front | 6 h 18 min | 37 g |
+| torso_back | 6 h 16 min | 37 g |
+| arm_shoulder_mount | 5 h 30 min | 33 g |
+| body_tray (0.20 mm) | 2 h 31 min | 50 g |
+| neck_yoke | 2 h 25 min | 11 g |
+| neck_collar | 2 h 13 min | 14 g |
+| head_mic_cap | 2 h 02 min | 13 g |
+| head_antenna | 1 h 38 min | 4 g |
+| neck_head_plate | 1 h 19 min | 6 g |
+| arm_jaw_moving | 1 h 14 min | 5 g |
+| head_visor | 1 h 13 min | 7 g |
+| torso_side_cap | 59 min | 6 g |
+| gauge_st3215 (0.20 mm) | 49 min | 13 g |
+| head_ear_x2 | 33 min | 3 g |
+| arm_shoulder_backer (0.20 mm) | 27 min | 10 g |
+| gauge_mg90s (0.20 mm) | 11 min | 3 g |
 
-If time is short, re-slice body_box and torso_shell with 0.16 mm layers. That saves about 8 hours between them, and they still look good.
+The body box and torso run for more than a day each. Klipper can't resume after a power cut, so start them when the printer can run undisturbed, with the PETG dry and fed from the dryer. If a long print is ever a problem, slice that part with the 0.12 mm Showcase profile instead; it takes about half the time.
 
 **Before the first print:**
 1. **Dry the PETG** (65 °C for 4–6 h) if the roll has been open. Wet PETG strings and pops.
