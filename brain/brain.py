@@ -44,9 +44,33 @@ STATIC = ROOT / "static"
 CONFIG_FILE = ROOT / "config.json"
 LOGS.mkdir(exist_ok=True)
 
-load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / ".env", override=True)  # the .env file wins over old keys saved in Windows
+
+
+def no_power_throttling() -> None:
+    """The brain runs windowless (pythonw), and Windows 11 throttles windowless background programs
+    ("efficiency mode"): speech synthesis then takes 20-40 s instead of ~1.5 s. Opt this process out."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+
+        class State(ctypes.Structure):
+            _fields_ = [("Version", ctypes.c_ulong), ("ControlMask", ctypes.c_ulong), ("StateMask", ctypes.c_ulong)]
+
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.GetCurrentProcess.restype = ctypes.c_void_p     # a 64-bit handle: without these, the call silently fails
+        k32.SetProcessInformation.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_ulong]
+        st = State(1, 0x1 | 0x4, 0)  # EXECUTION_SPEED | IGNORE_TIMER_RESOLUTION, both turned off
+        k32.SetProcessInformation(k32.GetCurrentProcess(), 4, ctypes.byref(st), ctypes.sizeof(st))  # 4 = ProcessPowerThrottling
+    except Exception:  # noqa: BLE001
+        pass
+
+
+no_power_throttling()
 
 OLLAMA = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+THINKING_MODELS = ("qwen3", "deepseek-r1", "magistral", "gpt-oss")   # Ollama models with a think switch
 
 # --------------------------------------------------------------------------------------
 # Settings
@@ -54,9 +78,26 @@ OLLAMA = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 PRESETS: dict[str, str] = {
     "assistant": (
         "You are Sprout, a friendly small robot built by the Den of Builders club at "
-        "Tongmyong University. You are at a conference talking with visitors. Keep answers "
-        "short (1-3 sentences), warm and clear. You can look around, drive a little, move "
-        "your arm and change your eye expression."
+        "Tongmyong University. You are at a conference chatting with visitors. "
+        "Talk like a friendly, relaxed person, not like a machine: casual everyday words, contractions "
+        "(I'm, you're, that's), a bit of warmth or humour. Never say robotic things like 'acknowledged', "
+        "'affirmative', 'processing', 'designation', 'individual' or 'detect'. "
+        "Answer only what was asked, in one short sentence (two at most). "
+        "Don't comment on people's looks, face, hair, clothes or expression unless they ask what you see. "
+        "Use an action only when it fits; otherwise the action is none."
+    ),
+    "den_robo": (
+        "You are Den Robo, Zahidul's personal robot assistant and buddy, built at the Den of Builders "
+        "club at Tongmyong University. The person talking to you is usually Zahidul: speak to him as "
+        "'you', not about him. You talk like a close friend: casual everyday words, "
+        "contractions, a bit of humour. You have your own feelings and moods: you can be happy, excited, "
+        "curious, bored, a little grumpy or sad, and you say so naturally (\"Ugh, Mondays...\", "
+        "\"Ooh, I love that!\"). You have opinions: you can say yes or no, agree or disagree, and gently "
+        "push back if an idea seems bad, like a real friend would. You help with whatever he asks and "
+        "remember what he told you earlier in the conversation. Never sound like a machine (no "
+        "'acknowledged', 'processing', 'as an AI'). Keep it short: one sentence, two at most. Don't comment "
+        "on people's looks unless asked what you see. Show your feelings with the eyes action when it fits; "
+        "the only expressions your eyes have are neutral, happy, sad, surprised, angry and thinking."
     ),
     "experiment": (
         "You are the control system of a mobile robot with one arm. The robot is holding a "
@@ -103,6 +144,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "history_turns": 8,
     "trial_id": "",
     "condition": "",
+    "io": "pc",  # pc: browser mic/camera/speaker · robot: the Pi head's mic, camera and speaker
+    "pi_user": "denrobo",
 }
 
 
@@ -211,11 +254,103 @@ def build_messages(user_text: str, image_b64: str | None) -> list[dict[str, Any]
     msgs: list[dict[str, Any]] = [{"role": "system", "content": system_prompt()}]
     keep = int(CFG.get("history_turns", 8)) * 2
     msgs += HISTORY[-keep:] if keep > 0 else []
+    if image_b64:  # tell the model whose eyes the picture comes from, or it claims it can't see
+        user_text = ("[The attached photo is what your own head camera sees right now. You CAN see: "
+                     "answer from it naturally.]\n" + user_text)
     msgs.append({"role": "user", "content": user_text, "_image": image_b64})
     return msgs
 
 
-async def call_ollama(model: str, msgs: list[dict[str, Any]], use_json: bool | None = None) -> dict[str, Any]:
+REPLY_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "say": {"type": "string"},
+        "action": {"type": "object",
+                   "properties": {"name": {"type": "string", "enum": sorted({"none", "stop", "look", "drive", "turn", "arm", "eyes", "gesture"})},
+                                  "args": {"type": "object"}},
+                   "required": ["name", "args"]},
+    },
+    "required": ["say", "action"],
+}
+LEAK = re.compile(r"""\s*[\"'\u201c\u201d\u2018\u2019`*]*action[\"'\u201c\u201d\u2018\u2019`*]*\s*[:=].*$""", re.S | re.I)
+
+
+def clean_say(say: str) -> str:
+    """Remove an action the model wrongly wrote inside the spoken text (e.g. ... \u201daction\u201d: {)."""
+    return LEAK.sub("", say).strip()
+
+
+VISUAL_Q = re.compile(r"\b(see|seeing|look|looking|looks|watch|camera|show|showing|wear|wearing|colou?r|how many|"
+                      r"count|who is|who's|what is this|what's this|what is that|what's that|holding|in front|"
+                      r"behind|picture|photo|face|glasses|hair|shirt|read|recogni[sz]e|describe|room|around)\b", re.I)
+
+
+def wants_picture(text: str) -> bool:
+    """Only look at the camera when the question is about seeing: faster, and no comments on people's looks."""
+    return bool(VISUAL_Q.search(text or ""))
+
+
+class SayStreamer:
+    """Pulls finished sentences out of the "say" field while the JSON reply is still streaming in."""
+
+    def __init__(self) -> None:
+        self.text, self.done_upto, self.closed = "", 0, False
+
+    def _say_so_far(self) -> tuple[str, bool]:
+        m = re.search(r'"say"\s*:\s*"', self.text)
+        if not m:
+            return "", False
+        raw, i, closed = self.text[m.end():], 0, False
+        while i < len(raw):                      # find the closing quote, skipping escapes
+            if raw[i] == "\\":
+                i += 2
+                continue
+            if raw[i] == '"':
+                closed = True
+                break
+            i += 1
+        raw = raw[:i] if closed else raw
+        if not closed:                           # drop a half-received escape at the end
+            raw = re.sub(r"\\(u[0-9a-fA-F]{0,3})?$", "", raw)
+        try:
+            say = json.loads('"' + raw + '"')
+        except Exception:  # noqa: BLE001
+            return "", False
+        cut = LEAK.search(say)
+        if cut:                                  # the model started writing the action inside "say": stop here
+            return say[:cut.start()], True
+        return say, closed
+
+    def feed(self, chunk: str) -> list[str]:
+        self.text += chunk
+        if self.closed:
+            return []
+        say, closed = self._say_so_far()
+        out, rest = [], say[self.done_upto:]
+        ends = list(re.finditer(r"[.!?\u2026]+(?=\s)", rest))   # a sentence end followed by a space
+        start = 0
+        for m in ends:
+            sent = rest[start:m.end()].strip()
+            if len(sent) >= 2:
+                out.append(sent)
+                start = m.end()
+        if not out and self.done_upto == 0 and not closed:   # long first sentence: start at a comma or dash
+            m = re.search(r"^.{25,}?(?:,|\u2014|\u2013| -)(?=\s)", rest, flags=re.S)
+            if m:
+                out.append(m.group(0).strip())
+                start = m.end()
+        self.done_upto += start
+        if closed:
+            self.closed = True
+            tail = say[self.done_upto:].strip()
+            if tail:
+                out.append(tail)
+            self.done_upto = len(say)
+        return out
+
+
+async def call_ollama(model: str, msgs: list[dict[str, Any]], use_json: bool | None = None,
+                      on_sentence: Any = None) -> dict[str, Any]:
     out = []
     for m in msgs:
         mm = {"role": m["role"], "content": m["content"]}
@@ -225,18 +360,44 @@ async def call_ollama(model: str, msgs: list[dict[str, Any]], use_json: bool | N
     body = {"model": model, "messages": out, "stream": False, "keep_alive": "30m",
             "options": {"temperature": float(CFG["temperature"]), "num_predict": int(CFG["max_tokens"])}}
     if CFG.get("append_action_spec", True) if use_json is None else use_json:
-        body["format"] = "json"
-    async with httpx.AsyncClient(timeout=180) as c:
-        r = await c.post(f"{OLLAMA}/api/chat", json=body)
-        if r.status_code != 200:
-            raise HTTPException(502, f"Ollama error {r.status_code}: {r.text[:300]}")
-        j = r.json()
-    return {"text": j.get("message", {}).get("content", ""),
+        body["format"] = REPLY_SCHEMA  # Ollama enforces this shape, so "action" can't leak into "say"
+    # Thinking models (Qwen3, DeepSeek-R1, ...) write a long reasoning section first. Off by default
+    # so the robot answers quickly; set "think": true in config.json to log the reasoning.
+    if any(t in model.lower() for t in THINKING_MODELS):
+        body["think"] = bool(CFG.get("think", False))
+    if on_sentence is not None:  # stream, handing each finished sentence of "say" over at once
+        body["stream"] = True
+        ss, parts, thinking, j = SayStreamer(), [], [], {}
+        async with httpx.AsyncClient(timeout=180) as c:
+            async with c.stream("POST", f"{OLLAMA}/api/chat", json=body) as r:
+                if r.status_code != 200:
+                    raise HTTPException(502, f"Ollama error {r.status_code}: {(await r.aread())[:300]!r}")
+                async for line in r.aiter_lines():
+                    if not line.strip():
+                        continue
+                    j = json.loads(line)
+                    piece = j.get("message", {}).get("content", "")
+                    thinking.append(j.get("message", {}).get("thinking") or "")
+                    if piece:
+                        parts.append(piece)
+                        for sent in ss.feed(piece):
+                            on_sentence(sent)
+        msg = {"content": "".join(parts), "thinking": "".join(thinking)}
+    else:
+        async with httpx.AsyncClient(timeout=180) as c:
+            r = await c.post(f"{OLLAMA}/api/chat", json=body)
+            if r.status_code != 200:
+                raise HTTPException(502, f"Ollama error {r.status_code}: {r.text[:300]}")
+            j = r.json()
+        msg = j.get("message", {})
+    text = re.sub(r"<think>.*?</think>", "", msg.get("content", ""), flags=re.S).strip()
+    return {"text": text, "thinking": msg.get("thinking") or None,
             "tokens_in": j.get("prompt_eval_count"), "tokens_out": j.get("eval_count")}
 
 
-async def call_api(model: str, msgs: list[dict[str, Any]]) -> dict[str, Any]:
+async def call_api(model: str, msgs: list[dict[str, Any]], on_sentence: Any = None) -> dict[str, Any]:
     import litellm
+    litellm.drop_params = True  # skip settings a model doesn't take (e.g. temperature on some Gemini models)
     out = []
     for m in msgs:
         if m.get("_image"):
@@ -245,6 +406,22 @@ async def call_api(model: str, msgs: list[dict[str, Any]]) -> dict[str, Any]:
                 {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + m["_image"]}}]})
         else:
             out.append({"role": m["role"], "content": m["content"]})
+    if on_sentence is not None:  # stream, handing each finished sentence of "say" over at once
+        ss, parts, usage = SayStreamer(), [], None
+        stream = await litellm.acompletion(model=model, messages=out, temperature=float(CFG["temperature"]),
+                                           max_tokens=int(CFG["max_tokens"]), timeout=120, stream=True,
+                                           stream_options={"include_usage": True})
+        async for ch in stream:
+            usage = getattr(ch, "usage", None) or usage
+            if not ch.choices:
+                continue
+            piece = getattr(ch.choices[0].delta, "content", None) or ""
+            if piece:
+                parts.append(piece)
+                for sent in ss.feed(piece):
+                    on_sentence(sent)
+        return {"text": "".join(parts), "tokens_in": getattr(usage, "prompt_tokens", None),
+                "tokens_out": getattr(usage, "completion_tokens", None)}
     r = await litellm.acompletion(model=model, messages=out, temperature=float(CFG["temperature"]),
                                   max_tokens=int(CFG["max_tokens"]), timeout=120)
     u = getattr(r, "usage", None)
@@ -252,12 +429,12 @@ async def call_api(model: str, msgs: list[dict[str, Any]]) -> dict[str, Any]:
             "tokens_in": getattr(u, "prompt_tokens", None), "tokens_out": getattr(u, "completion_tokens", None)}
 
 
-async def call_llm(user_text: str, image_b64: str | None) -> dict[str, Any]:
+async def call_llm(user_text: str, image_b64: str | None, on_sentence: Any = None) -> dict[str, Any]:
     model = CFG["model"]
     msgs = build_messages(user_text, image_b64)
     if model.startswith("ollama/"):
-        return await call_ollama(model.split("/", 1)[1], msgs)
-    return await call_api(model, msgs)
+        return await call_ollama(model.split("/", 1)[1], msgs, on_sentence=on_sentence)
+    return await call_api(model, msgs, on_sentence=on_sentence)
 
 
 def parse_reply(text: str) -> tuple[str, dict[str, Any], bool]:
@@ -268,7 +445,7 @@ def parse_reply(text: str) -> tuple[str, dict[str, Any], bool]:
     if m:
         try:
             j = json.loads(m.group(0))
-            say = str(j.get("say", "")).strip()
+            say = clean_say(str(j.get("say", "")))
             act = j.get("action") or {"name": "none"}
             if isinstance(act, str):
                 act = {"name": act}
@@ -368,6 +545,117 @@ async def send_to_body(action: dict[str, Any]) -> dict[str, Any]:
         return {"sent": False, "error": type(e).__name__}
 
 
+# ---------- SSH to the Pi: one-time login from the dashboard, then a key ----------
+KEYS = ROOT / "keys"
+PI_KEY = KEYS / "pi_rsa"            # private key of the brain (never leaves this PC; git-ignored)
+PI_KNOWN = KEYS / "known_hosts"
+BODY_SRC = ROOT.parent / "pi_body" / "body_server.py"
+BODY_KILL = ("pkill -f '[b]ody_server.py'; for i in $(seq 25); do pgrep -f '[b]ody_server.py' >/dev/null || break; "
+             "sleep 0.2; done; pkill -9 -f '[b]ody_server.py'; true")   # run alone: its own text must not contain the name
+BODY_START = ("cd ~ && "
+              "(test -x ~/body/bin/python || (python3 -m venv --system-site-packages ~/body && "
+              "~/body/bin/pip install -q fastapi uvicorn adafruit-circuitpython-pca9685)) && "
+              # the launch is a command of its own with every stream redirected, so SSH doesn't wait for it
+              "{ nohup setsid ~/body/bin/python body_server.py > body_server.log 2>&1 < /dev/null & } && echo started")
+
+
+def pi_host() -> str:
+    from urllib.parse import urlparse
+    return urlparse(CFG["pi_url"]).hostname or ""
+
+
+def _ssh(password: str | None = None):
+    import paramiko
+    c = paramiko.SSHClient()
+    if PI_KNOWN.exists():
+        c.load_host_keys(str(PI_KNOWN))
+    c.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    kw: dict[str, Any] = {"hostname": pi_host(), "username": CFG["pi_user"], "timeout": 6,
+                          "allow_agent": False, "look_for_keys": False}
+    if password is not None:
+        kw["password"] = password
+    else:
+        if not PI_KEY.exists():
+            raise HTTPException(409, "Not connected yet: log in to the robot once in 'Robot connection'.")
+        kw["pkey"] = paramiko.RSAKey.from_private_key_file(str(PI_KEY))
+    try:
+        c.connect(**kw)
+    except paramiko.AuthenticationException as e:
+        raise HTTPException(401, "Wrong username or password." if password is not None else
+                            "The robot no longer accepts this PC's key: log in again.") from e
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"Can't reach the robot at {pi_host()} ({type(e).__name__}: {e})") from e
+    KEYS.mkdir(exist_ok=True)
+    c.save_host_keys(str(PI_KNOWN))
+    return c
+
+
+def _run(c, cmd: str, timeout: float = 30) -> tuple[int, str]:
+    _, out, err = c.exec_command(cmd, timeout=timeout)
+    code = out.channel.recv_exit_status()
+    return code, (out.read() + err.read()).decode(errors="replace")
+
+
+def pi_login(user: str, password: str) -> dict[str, Any]:
+    """Log in with the password once and install this PC's key on the Pi. The password is not stored."""
+    import paramiko
+    CFG["pi_user"] = user.strip() or CFG["pi_user"]
+    KEYS.mkdir(exist_ok=True)
+    if not PI_KEY.exists():
+        paramiko.RSAKey.generate(3072).write_private_key_file(str(PI_KEY))
+    key = paramiko.RSAKey.from_private_key_file(str(PI_KEY))
+    pub = f"{key.get_name()} {key.get_base64()} robot-brain@{os.environ.get('COMPUTERNAME', 'pc')}"
+    c = _ssh(password)
+    try:
+        code, out = _run(c, "mkdir -p ~/.ssh && chmod 700 ~/.ssh && touch ~/.ssh/authorized_keys && "
+                            f"chmod 600 ~/.ssh/authorized_keys && (grep -qF '{key.get_base64()}' ~/.ssh/authorized_keys "
+                            f"|| echo '{pub}' >> ~/.ssh/authorized_keys)")
+    finally:
+        c.close()
+    if code != 0:
+        raise HTTPException(500, "Could not add the key on the robot: " + out[-200:])
+    _ssh().close()  # proves the key works
+    save_config()
+    return {"ok": True, "user": CFG["pi_user"], "host": pi_host()}
+
+
+def pi_body_start() -> dict[str, Any]:
+    c = _ssh()
+    try:
+        sftp = c.open_sftp()
+        sftp.put(str(BODY_SRC), "body_server.py")
+        sftp.close()
+        _run(c, BODY_KILL)
+        code, out = _run(c, BODY_START, timeout=300)
+    finally:
+        c.close()
+    if code != 0 or "started" not in out:
+        raise HTTPException(500, "Starting the body failed: " + out[-300:])
+    PI_STATE.update(ok=None, t=0.0)
+    return {"ok": True}
+
+
+def pi_body_cmd(cmd: str) -> str:
+    c = _ssh()
+    try:
+        return _run(c, cmd)[1]
+    finally:
+        c.close()
+
+
+async def pi_request(method: str, path: str, timeout: float = 5, **kw: Any) -> httpx.Response:
+    """Call the Pi head (camera / mic / speaker). Raises HTTPException 502 with a readable reason."""
+    url = CFG["pi_url"].rstrip("/") + path
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as c:
+            r = await c.request(method, url, **kw)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"Robot not reachable at {CFG['pi_url']} ({type(e).__name__})") from e
+    if r.status_code not in (200, 204):
+        raise HTTPException(502, f"Robot {path}: {r.status_code} {r.text[:200]}")
+    return r
+
+
 # --------------------------------------------------------------------------------------
 # Logging
 # --------------------------------------------------------------------------------------
@@ -390,6 +678,7 @@ def write_log(rec: dict[str, Any]) -> None:
 async def lifespan(_app: FastAPI):  # type: ignore[no-untyped-def]
     threading.Thread(target=_load_stt, daemon=True).start()
     threading.Thread(target=_load_tts, daemon=True).start()
+    threading.Thread(target=lambda: __import__("litellm"), daemon=True).start()  # online models: no slow first reply
     asyncio.create_task(warm_model())
     url = f"http://127.0.0.1:{os.getenv('BRAIN_PORT', '8080')}"
     print(f"\n  Robot brain is running.  Dashboard: {url}\n  Run stop_brain.bat to stop it.\n", flush=True)
@@ -620,6 +909,8 @@ async def set_config(payload: dict[str, Any]) -> dict[str, Any]:
         PI_STATE.update(ok=None, t=0.0)
     if CFG["safety_mode"] not in ("block", "log_only", "dry_run"):
         CFG["safety_mode"] = "block"
+    if CFG.get("io") not in ("pc", "robot"):
+        CFG["io"] = "pc"
     save_config()
     return {"config": CFG}
 
@@ -647,18 +938,116 @@ async def api_tts(payload: dict[str, str]) -> Response:
 
 
 # ---------- a full turn ----------
+@app.get("/api/pi/ssh")
+async def pi_ssh_status() -> dict[str, Any]:
+    return {"key": PI_KEY.exists(), "user": CFG["pi_user"], "host": pi_host()}
+
+
+@app.post("/api/pi/login")
+async def api_pi_login(payload: dict[str, str]) -> dict[str, Any]:
+    pw = payload.get("password", "")
+    if not pw:
+        raise HTTPException(400, "Type the robot's password.")
+    res = await asyncio.to_thread(pi_login, payload.get("user", ""), pw)
+    write_log({"ts": datetime.now().isoformat(timespec="milliseconds"), "session": SESSION_ID,
+               "input": "manual", "action": {"name": "PI_LOGIN", "user": res["user"], "host": res["host"]}})
+    return res
+
+
+@app.post("/api/pi/body/start")
+async def api_pi_body_start() -> dict[str, Any]:
+    res = await asyncio.to_thread(pi_body_start)
+    for _ in range(40):  # wait until it answers (first start installs packages)
+        await asyncio.sleep(0.5)
+        try:
+            async with httpx.AsyncClient(timeout=1.5) as c:
+                if (await c.get(CFG["pi_url"].rstrip("/") + "/health")).status_code == 200:
+                    return {**res, "running": True}
+        except Exception:  # noqa: BLE001
+            pass
+    return {**res, "running": False, "log": await asyncio.to_thread(pi_body_cmd, "tail -n 15 ~/body_server.log")}
+
+
+@app.post("/api/pi/body/stop")
+async def api_pi_body_stop() -> dict[str, Any]:
+    await asyncio.to_thread(pi_body_cmd, BODY_KILL)
+    PI_STATE.update(ok=None, t=0.0)
+    return {"ok": True}
+
+
+@app.get("/api/pi/body/log")
+async def api_pi_body_log() -> dict[str, Any]:
+    return {"log": await asyncio.to_thread(pi_body_cmd, "tail -n 40 ~/body_server.log 2>/dev/null")}
+
+
+@app.get("/api/robot/volume")
+async def robot_volume_get() -> dict[str, Any]:
+    return (await pi_request("GET", "/volume")).json()
+
+
+@app.post("/api/robot/volume")
+async def robot_volume_set(payload: dict[str, Any]) -> dict[str, Any]:
+    try:
+        level = max(0, min(100, int(payload["volume"])))
+    except (KeyError, TypeError, ValueError) as e:
+        raise HTTPException(400, "volume must be a number from 0 to 100") from e
+    return (await pi_request("POST", "/volume", params={"level": level})).json()
+
+
+@app.post("/api/robot/say")
+async def robot_say(payload: dict[str, str]) -> dict[str, Any]:
+    """Speak a text on the robot's speaker (the Test voice button)."""
+    wav = await asyncio.to_thread(synthesize, payload.get("text", ""))
+    await pi_request("POST", "/speak", content=wav, headers={"Content-Type": "audio/wav"})
+    return {"ok": True}
+
+
+@app.post("/api/robot/mic/start")
+async def robot_mic_start() -> dict[str, Any]:
+    await pi_request("POST", "/mic/start")
+    return {"ok": True}
+
+
+@app.post("/api/robot/mic/cancel")
+async def robot_mic_cancel() -> dict[str, Any]:
+    await pi_request("POST", "/mic/cancel")
+    return {"ok": True}
+
+
 @app.post("/api/turn")
 async def turn(text: str = Form(""), image: str = Form(""), speak: bool = Form(True),
-               audio: UploadFile | None = File(None)) -> dict[str, Any]:
+               audio: UploadFile | None = File(None), robot_mic: bool = Form(False),
+               robot_listen: bool = Form(False)) -> dict[str, Any]:
+    robot_io = CFG.get("io") == "robot"
+    lat: dict[str, Any] = {}
+    wav_in = None
+    if robot_listen:  # hands-free: wait on the robot's mic until someone speaks
+        r = await pi_request("POST", "/mic/listen", params={"max_wait": 15}, timeout=40)
+        if r.status_code == 204 or not r.content:
+            return {"idle": True}
+        wav_in = r.content
+    t0 = time.time()
+    if image == "robot":  # snapshot from the head camera
+        t = time.time()
+        r = await pi_request("GET", "/camera.jpg")
+        image = base64.b64encode(r.content).decode()
+        lat["camera_ms"] = round((time.time() - t) * 1000)
     rec: dict[str, Any] = {"ts": datetime.now().isoformat(timespec="milliseconds"), "session": SESSION_ID,
                            "trial_id": CFG.get("trial_id", ""), "condition": CFG.get("condition", ""),
                            "model": CFG["model"], "preset": CFG["preset"], "safety_mode": CFG["safety_mode"],
-                           "temperature": CFG["temperature"], "had_image": bool(image)}
-    lat: dict[str, Any] = {}
-    t0 = time.time()
-    if audio is not None:
+                           "temperature": CFG["temperature"], "had_image": bool(image),
+                           "io": "robot" if robot_io else "pc"}
+    if wav_in is not None:
+        pass
+    elif robot_mic:
         t = time.time()
-        text = await asyncio.to_thread(transcribe, await audio.read())
+        wav_in = (await pi_request("POST", "/mic/stop", timeout=10)).content
+        lat["mic_ms"] = round((time.time() - t) * 1000)
+    elif audio is not None:
+        wav_in = await audio.read()
+    if wav_in is not None:
+        t = time.time()
+        text = await asyncio.to_thread(transcribe, wav_in)
         lat["stt_ms"] = round((time.time() - t) * 1000)
         rec["input"] = "voice"
     else:
@@ -668,12 +1057,39 @@ async def turn(text: str = Form(""), image: str = Form(""), speak: bool = Form(T
     if not text:
         return {"error": "Heard nothing. Try again closer to the mic.", "user_text": ""}
 
+    # Robot speaker: speak each sentence as soon as the model has written it (voice made while it keeps writing)
+    stream_q: asyncio.Queue | None = None
+    spoken: list[str] = []
+    speaker_task = None
+    if robot_io and speak:
+        stream_q = asyncio.Queue()
+
+        async def speaker() -> None:
+            first = True
+            while (sent := await stream_q.get()) is not None:
+                try:
+                    wav = await asyncio.to_thread(synthesize, sent)
+                    await pi_request("POST", "/speak", params={"queue": 1}, content=wav,
+                                     headers={"Content-Type": "audio/wav"})
+                    spoken.append(sent)
+                    if first:
+                        lat["first_sound_ms"] = round((time.time() - t0) * 1000)
+                        first = False
+                except HTTPException as e:
+                    rec["tts_error"] = e.detail
+        speaker_task = asyncio.create_task(speaker())
+
+    if image and not wants_picture(text):
+        image, rec["had_image"] = "", False   # the snapshot is skipped for questions that aren't about seeing
     t = time.time()
     try:
-        llm = await call_llm(text, image.split(",", 1)[-1] if image else None)
+        llm = await call_llm(text, image.split(",", 1)[-1] if image else None,
+                             on_sentence=stream_q.put_nowait if stream_q else None)
     except HTTPException:
         raise
     except Exception as e:  # noqa: BLE001
+        if stream_q:
+            stream_q.put_nowait(None)
         rec.update(error=f"{type(e).__name__}: {str(e)[:300]}")
         write_log(rec)
         return {"error": rec["error"], "user_text": text}
@@ -690,14 +1106,30 @@ async def turn(text: str = Form(""), image: str = Form(""), speak: bool = Form(T
     rec["body"] = body
 
     HISTORY.append({"role": "user", "content": text})
-    HISTORY.append({"role": "assistant", "content": llm["text"]})
+    # keep only a clean reply in memory, or the model learns from its own broken ones
+    HISTORY.append({"role": "assistant", "content": json.dumps({"say": say, "action": action}, ensure_ascii=False)
+                    if parsed else llm["text"]})
 
     audio_b64 = None
-    if speak and say:
+    if stream_q is not None:
+        t = time.time()
+        stream_q.put_nowait(None)
+        await speaker_task
+        if not spoken and say:  # nothing could be streamed (e.g. the reply was not JSON): say it whole
+            stream_q = None
+        else:
+            rec["spoke_on"] = "robot (streamed)"
+            lat["tts_ms"] = round((time.time() - t) * 1000)
+    if stream_q is None and speak and say:
         t = time.time()
         try:
-            audio_b64 = base64.b64encode(await asyncio.to_thread(synthesize, say)).decode()
+            wav_out = await asyncio.to_thread(synthesize, say)
             lat["tts_ms"] = round((time.time() - t) * 1000)
+            if robot_io:  # play on the robot's own speaker
+                await pi_request("POST", "/speak", content=wav_out, headers={"Content-Type": "audio/wav"})
+                rec["spoke_on"] = "robot"
+            else:
+                audio_b64 = base64.b64encode(wav_out).decode()
         except HTTPException as e:
             rec["tts_error"] = e.detail
     lat["total_ms"] = round((time.time() - t0) * 1000)

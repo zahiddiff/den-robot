@@ -48,10 +48,11 @@ button.pri:hover{background:var(--gd)}
 details.raw{font-size:11px;color:var(--mut)}details.raw pre{white-space:pre-wrap;background:#f6f7f5;padding:6px;border-radius:6px;margin:4px 0}
 .inbar{display:flex;gap:8px;margin-top:8px}
 #ptt{min-width:120px;background:#fff;border:2px solid var(--g);color:var(--gd);font-weight:700;user-select:none;touch-action:none}
-#ptt.rec{background:var(--red);border-color:var(--red);color:#fff}
+#ptt.rec{background:var(--green,#16a34a);border-color:var(--green,#16a34a);color:#fff}#ptt.hear{background:var(--red);border-color:var(--red);color:#fff}
 .opts{display:flex;gap:14px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--mut)}
 .opts label{display:inline;margin:0;color:inherit}
-video{width:100%;max-height:300px;border-radius:8px;background:#111;aspect-ratio:4/3;object-fit:cover}
+video,#rcam{width:100%;max-height:300px;border-radius:8px;background:#111;aspect-ratio:4/3;object-fit:cover;display:block}
+.io{display:flex;gap:6px;margin:4px 0 10px}.io label{flex:1;border:1px solid #ccd;border-radius:8px;padding:6px 8px;cursor:pointer}.io label:has(input:checked){border-color:var(--green,#16a34a);background:#eaf7ee;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:12px}
 th,td{text-align:left;padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
 th{color:var(--mut);font-weight:600}
@@ -89,11 +90,15 @@ td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
     <div class="inbar" style="margin-top:0"><input type="text" id="pullName" placeholder="e.g. qwen3:4b or llama3.2:3b"><button onclick="pullModel()">Get</button></div>
     <div id="pulls" class="sub"></div>
   </div>
-  <div class="card"><h2>Browser devices</h2>
+  <div class="card"><h2>Mic, camera &amp; speaker</h2>
+    <div class="io"><label><input type="radio" name="io" value="pc" onchange="setIo(this.value)"> 💻 This PC</label><label><input type="radio" name="io" value="robot" onchange="setIo(this.value)"> 🤖 Robot (Pi)</label></div>
+    <div id="ioNote" class="sub"></div>
+    <label><span id="volWho">Speaker volume</span> <span id="volV"></span></label><div class="slider"><input type="range" id="vol" min="0" max="100" step="5" aria-label="Speaker volume"></div>
+    <div class="btns" style="margin-top:8px"><button onclick="testVoice()">🔊 Test sound</button></div>
     <div id="devices" class="sub">Press “Enable mic &amp; camera” to list them.</div>
-    <div class="btns" style="margin-top:8px"><button onclick="enableDevices()">Enable mic &amp; camera</button></div>
+    <div id="pcDev"><div class="btns" style="margin-top:8px"><button onclick="enableDevices()">Enable mic &amp; camera</button></div>
     <label>Microphone</label><select id="micSel"></select>
-    <label>Camera</label><select id="camSel"></select>
+    <label>Camera</label><select id="camSel"></select></div>
   </div>
 </section>
 
@@ -103,17 +108,17 @@ td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
       <button style="margin-left:auto;padding:2px 8px" onclick="resetChat()">New conversation</button></h2>
     <div id="chat"></div>
     <div class="inbar">
-      <button id="ptt" title="Hold to talk (or hold Space)">🎙 Hold to talk</button>
+      <button id="ptt" title="Mute / unmute the mic (or press M)">🔇 Mic muted</button>
       <input type="text" id="txt" placeholder="Type to the robot and press Enter…">
       <button class="pri" onclick="sendText()">Send</button>
     </div>
     <div class="opts">
       <label><input type="checkbox" id="optSpeak" checked> speak replies</label>
-      <label><input type="checkbox" id="optCam"> send camera snapshot (vision models)</label>
+      <label title="The picture is sent only when you ask about seeing"><input type="checkbox" id="optCam"> let it see (camera, when you ask)</label>
       <label><input type="checkbox" id="optRaw"> show raw model output</label>
     </div>
   </div>
-  <div class="card"><h2>Camera</h2><video id="vid" autoplay muted playsinline></video></div>
+  <div class="card"><h2>Camera <span class="sub" id="camWho" style="text-transform:none;letter-spacing:0"></span></h2><video id="vid" autoplay muted playsinline></video><img id="rcam" alt="robot camera" style="display:none"></div>
 </section>
 
 <!-- ============ RIGHT: control ============ -->
@@ -157,6 +162,22 @@ td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
     <label>Kokoro voice</label><select id="voice"></select>
     <label>Speed <span id="speedV"></span></label><div class="slider"><input type="range" id="speed" min="0.6" max="1.5" step="0.05"></div>
     <div class="btns" style="margin-top:8px"><button onclick="testVoice()">Test voice</button></div>
+  </div>
+
+  <div class="card"><h2>Robot connection</h2>
+    <div id="sshState" class="sub">…</div>
+    <div id="sshLogin">
+      <label>Robot username</label><input type="text" id="piUser" autocomplete="username">
+      <label>Robot password <span class="sub">(used once to pair this PC, never saved)</span></label>
+      <div class="inbar" style="margin-top:0"><input type="password" id="piPass" autocomplete="current-password"><button class="pri" onclick="piLogin()">Log in</button></div>
+    </div>
+    <div class="btns" id="sshBtns" style="margin-top:8px;display:none">
+      <button class="pri" onclick="piStart()">▶ Start robot body</button>
+      <button onclick="piStop()">■ Stop robot body</button>
+      <button onclick="piLog()">Show log</button>
+      <button onclick="$('sshLogin').style.display=''">Log in again</button>
+    </div>
+    <pre id="piLogOut" class="sub" style="display:none;white-space:pre-wrap;max-height:200px;overflow:auto"></pre>
   </div>
 
   <div class="card"><h2>Body (Raspberry Pi)</h2>
@@ -231,8 +252,12 @@ async function refreshStatus(){
   $('hPi').textContent='body: '+(p.ok?'online':'offline');$('hPi').className='badge '+(p.ok?'':'bad');
   const k=Object.entries(s.keys);
   const ke=s.key_errors||{};h.push(row(k.some(x=>x[1]&&!ke[x[0]])?'ok':'warn','API keys (.env)',k.filter(x=>x[1]).length+' set',k.map(([n,v])=>(v?(ke[n]?'⚠ '+n+' ('+esc(ke[n])+')':'✔ '+n):'✗ '+n)).join(' · ')));
+  if(ROBOT()){const i=(p.ok&&p.info)||{},a=i.audio||{},c=i.camera||{};
+    h.push(row(a.ok?'ok':'bad','Microphone + speaker (robot)',a.ok?'ready':(p.ok?'not found':'robot offline'),esc(a.device||'')));
+    h.push(row(c.ok?'ok':'bad','Camera (robot)',c.ok?'ready':(p.ok?'not ready':'robot offline'),esc(c.mode||'')+(c.error?'<br>'+esc(c.error):'')));
+  }else{
   h.push(row(MIC.ok?'ok':'warn','Microphone (browser)',MIC.ok?'ready':'not enabled',esc(MIC.label||'')));
-  h.push(row(CAM.ok?'ok':'warn','Camera (browser)',CAM.ok?'ready':'not enabled',esc(CAM.label||'')));
+  h.push(row(CAM.ok?'ok':'warn','Camera (browser)',CAM.ok?'ready':'not enabled',esc(CAM.label||'')));}
   $('status').innerHTML=h.join('');
   $('olist').innerHTML=o.ok?(o.models.map(m=>`<div class="row"><span class="dot ${o.loaded.some(l=>l.name===m.name)?'ok':''}"></span><div><b>${esc(m.name)}</b><div class="sub">${esc(m.params||'')} ${esc(m.quant||'')} · ${m.size_gb} GB</div></div><button class="v" style="padding:2px 8px" onclick="pickModel('ollama/${esc(m.name)}')">use</button></div>`).join('')||'no models'):'Ollama is not running.';
 }
@@ -256,7 +281,7 @@ async function loadModels(refresh){
   sel.value=r.current;
   if(refresh)toast('Model list refreshed');
 }
-async function pickModel(m){await setCfg({model:m});await loadModels();toast('Brain model: '+m)}
+async function pickModel(m){await setCfg({model:m});$('turnInfo').textContent='next reply: '+m;await loadModels();toast('Brain model: '+m)}
 $('modelSel').onchange=e=>pickModel(e.target.value);
 function useCustom(){const m=$('customModel').value.trim();if(m)pickModel(m)}
 async function reloadEnv(){await post('/api/env/reload');await loadModels(true);refreshStatus();toast('API keys reloaded from .env')}
@@ -274,6 +299,7 @@ async function loadConfig(){
   $('sysPrompt').value=CFG.system_prompt;$('optSpec').checked=CFG.append_action_spec;
   $('temp').value=CFG.temperature;$('tempV').textContent=CFG.temperature;
   document.querySelectorAll('input[name=safety]').forEach(x=>x.checked=x.value===CFG.safety_mode);
+  paintIo();
   $('trialId').value=CFG.trial_id||'';$('condition').value=CFG.condition||'';$('histN').value=CFG.history_turns;
   $('piUrl').value=CFG.pi_url;$('speed').value=CFG.speed;$('speedV').textContent=CFG.speed;$('optSpeak').checked=CFG.speak_replies;
   const v=r.voices.length?r.voices:[CFG.voice];
@@ -292,9 +318,29 @@ async function saveExp(){await setCfg({trial_id:$('trialId').value,condition:$('
 $('voice').onchange=e=>setCfg({voice:e.target.value});
 $('speed').oninput=e=>$('speedV').textContent=e.target.value;$('speed').onchange=e=>setCfg({speed:+e.target.value});
 $('optSpeak').onchange=e=>setCfg({speak_replies:e.target.checked});
+async function sshStatus(){try{const r=await api('/api/pi/ssh');$('piUser').value=$('piUser').value||r.user;
+  $('sshState').innerHTML=r.key?`✔ This PC is paired with <b>${esc(r.user)}@${esc(r.host)}</b>. Start the robot body with one click.`:`Not paired yet. Log in once with the robot's username and password.`;
+  $('sshLogin').style.display=r.key?'none':'';$('sshBtns').style.display=r.key?'':'none'}catch(e){$('sshState').textContent=e.message}}
+async function piLogin(){const pw=$('piPass').value;if(!pw){toast('Type the robot password');return}$('sshState').textContent='Logging in…';
+  try{await post('/api/pi/login',{user:$('piUser').value.trim(),password:pw});toast('Paired with the robot')}catch(e){toast('Login failed: '+e.message);$('sshState').textContent='Login failed: '+e.message}
+  finally{$('piPass').value='';sshStatus()}}
+async function piStart(){$('sshState').textContent='Copying and starting the robot body… (first time can take a minute)';
+  try{const r=await post('/api/pi/body/start');toast(r.running?'Robot body is running':'Started, but it does not answer yet');if(!r.running&&r.log){$('piLogOut').style.display='';$('piLogOut').textContent=r.log}}catch(e){toast('Start failed: '+e.message)}
+  sshStatus();refreshStatus();if(ROBOT())paintIo()}
+async function piStop(){try{await post('/api/pi/body/stop');toast('Robot body stopped')}catch(e){toast(e.message)}refreshStatus()}
+async function piLog(){try{const r=await api('/api/pi/body/log');$('piLogOut').style.display='';$('piLogOut').textContent=r.log||'(empty)'}catch(e){toast(e.message)}}
+$('piPass').addEventListener('keydown',e=>{if(e.key==='Enter')piLogin()});
 async function savePi(){await setCfg({pi_url:$('piUrl').value.trim()});refreshStatus();toast('Body address saved')}
-async function testVoice(){try{const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Hello! I am the Den of Builders robot.'})});if(!r.ok)throw new Error((await r.json()).detail);play(await r.blob())}catch(e){toast(e.message)}}
-let AUD;function play(blob){if(AUD)AUD.pause();AUD=new Audio(URL.createObjectURL(blob));AUD.play()}
+async function testVoice(){try{if(ROBOT()){await post('/api/robot/say',{text:'Hello! I am the Den of Builders robot.'});return}const r=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Hello! I am the Den of Builders robot.'})});if(!r.ok)throw new Error((await r.json()).detail);play(await r.blob())}catch(e){toast(e.message)}}
+let AUD;function play(blob){if(AUD)AUD.pause();AUD=new Audio(URL.createObjectURL(blob));AUD.volume=pcVol()/100;AUD.play()}
+/* speaker volume: the robot's sound card, or this browser's playback */
+const pcVol=()=>+(localStorage.getItem('pcVol')??100);
+function paintVol(v){$('vol').disabled=v===null;$('volV').textContent=v===null?'(robot not answering)':v===0?'muted':v+'%';if(v!==null)$('vol').value=v}
+async function loadVol(){const r=ROBOT();$('volWho').textContent=r?'Robot speaker volume':'PC speaker volume';
+  if(!r)return paintVol(pcVol());try{const x=await api('/api/robot/volume');if(ROBOT())paintVol(x.volume)}catch{if(ROBOT())paintVol(null)}}
+$('vol').oninput=e=>{$('volV').textContent=+e.target.value?e.target.value+'%':'muted';if(!ROBOT()&&AUD)AUD.volume=e.target.value/100};
+$('vol').onchange=async e=>{const v=+e.target.value;if(!ROBOT()){localStorage.setItem('pcVol',v);return}
+  try{paintVol((await post('/api/robot/volume',{volume:v})).volume)}catch(x){toast('Volume not changed: '+x.message);loadVol()}};
 
 /* ---------------- body ---------------- */
 async function act(name,args){try{const r=await post('/api/body/action',{name,args});$('bodyRes').textContent=r.sent?`sent ${name} → ${r.status}`:`body offline (${r.error})`}catch(e){$('bodyRes').textContent=e.message}}
@@ -303,6 +349,17 @@ $('pan').onchange=$('tilt').onchange=()=>act('look',{pan:+$('pan').value,tilt:+$
 async function stopAll(){try{const r=await post('/api/body/stop');toast(r.sent?'STOP sent':'STOP: body offline ('+r.error+')')}catch(e){toast(e.message)}if(AUD)AUD.pause()}
 $('stopBtn').onclick=stopAll;
 document.addEventListener('keydown',e=>{if(e.key==='Escape')stopAll()});
+
+/* ---------------- PC or robot mic / camera / speaker ---------------- */
+const ROBOT=()=>CFG&&CFG.io==='robot';
+function paintIo(){document.querySelectorAll('input[name=io]').forEach(x=>x.checked=x.value===(CFG.io||'pc'));
+  const r=ROBOT();$('pcDev').style.display=r?'none':'';$('vid').style.display=r?'none':'';$('rcam').style.display=r?'':'none';
+  $('camWho').textContent=r?'· robot head':'· this PC';
+  $('ioNote').textContent=r?'Unmute the mic and just talk: the robot\'s mic hears you and answers when you stop. Replies play on the robot\'s speaker. Snapshots come from the robot\'s camera.':'Uses this PC\'s browser mic, camera and speakers.';
+  if(r){$('rcam').src=CFG.pi_url.replace(/\/$/,'')+'/camera.mjpg?'+Date.now()}else{$('rcam').removeAttribute('src')}
+  loadVol()}
+async function setIo(v){if(LIVE)await setLive(false);await setCfg({io:v});paintIo();refreshStatus();toast(v==='robot'?'Using the robot\'s mic, camera and speaker':'Using this PC\'s mic, camera and speakers')}
+$('rcam').onerror=()=>{if(ROBOT())setTimeout(()=>{if(ROBOT())$('rcam').src=CFG.pi_url.replace(/\/$/,'')+'/camera.mjpg?'+Date.now()},3000)};
 
 /* ---------------- devices ---------------- */
 const MIC={ok:false},CAM={ok:false};let micStream,camStream;
@@ -321,63 +378,91 @@ async function listDevices(){
 }
 $('micSel').onchange=()=>{micStream?.getTracks().forEach(t=>t.stop());enableDevices()};
 $('camSel').onchange=()=>{camStream?.getTracks().forEach(t=>t.stop());enableDevices()};
-function snapshot(){const v=$('vid');if(!CAM.ok||!v.videoWidth)return '';const c=document.createElement('canvas');const w=640,h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);return c.toDataURL('image/jpeg',0.8)}
+function snapshot(){if(ROBOT())return 'robot';const v=$('vid');if(!CAM.ok||!v.videoWidth)return '';const c=document.createElement('canvas');const w=640,h=Math.round(v.videoHeight*w/v.videoWidth);c.width=w;c.height=h;c.getContext('2d').drawImage(v,0,0,w,h);return c.toDataURL('image/jpeg',0.8)}
 
-/* ---------------- push to talk (records WAV in the browser) ---------------- */
-let rec=null;
-async function startRec(){
-  if(rec)return;
+/* ---------------- hands-free mic: unmute = it listens, answers when you stop talking ---------------- */
+let LIVE=false,pcVad=null;
+function micLabel(t,cls){$('ptt').textContent=t;$('ptt').classList.toggle('rec',cls==='rec');$('ptt').classList.toggle('hear',cls==='hear')}
+function paintMic(){if(!LIVE)micLabel('🔇 Mic muted','');else micLabel(busy?'💭 Thinking…':'🎙 Listening','rec')}
+async function setLive(on){
+  if(on===LIVE)return;LIVE=on;paintMic();
+  if(on){toast(ROBOT()?'Mic on: talk to the robot':'Mic on: just talk');if(ROBOT())robotLoop();else await pcStart()}
+  else{pcStop();if(ROBOT())post('/api/robot/mic/cancel').catch(()=>{});toast('Mic muted')}
+}
+$('ptt').onclick=()=>setLive(!LIVE);
+document.addEventListener('keydown',e=>{if((e.key==='m'||e.key==='M')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();setLive(!LIVE)}});
+
+/* robot mic: the Pi waits for speech and sends it when you stop */
+async function robotLoop(){
+  while(LIVE&&ROBOT()){
+    if(busy){await new Promise(z=>setTimeout(z,200));continue}
+    const r=await sendTurn({robotListen:true});
+    if(r==='error')await new Promise(z=>setTimeout(z,3000));
+  }
+}
+
+/* PC mic: the same idea in the browser */
+async function pcStart(){
   if(!MIC.ok)await enableDevices();
-  if(!MIC.ok){toast('Microphone not available: '+MIC.label);return}
-  const ctx=new AudioContext();const src=ctx.createMediaStreamSource(micStream);const proc=ctx.createScriptProcessor(4096,1,1);const chunks=[];
-  proc.onaudioprocess=e=>chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  if(!MIC.ok){toast('Microphone not available: '+MIC.label);LIVE=false;paintMic();return}
+  const ctx=new AudioContext(),src=ctx.createMediaStreamSource(micStream),proc=ctx.createScriptProcessor(2048,1,1);
+  const v={ctx,src,proc,pre:[],got:null,floor:null,loud:0,quiet:0,t:0};pcVad=v;const fdur=2048/ctx.sampleRate;
+  proc.onaudioprocess=e=>{
+    const x=new Float32Array(e.inputBuffer.getChannelData(0));
+    if(busy||(AUD&&!AUD.paused&&!AUD.ended)){v.got=null;v.loud=0;v.pre=[];return}   // don't hear the robot itself
+    let q=0;for(const a of x)q+=a*a;const rms=Math.sqrt(q/x.length);
+    if(!v.got){v.floor=v.floor==null?rms:0.95*v.floor+0.05*Math.min(rms,v.floor*2+0.002);v.thr=Math.max(v.floor*3,0.012);
+      v.pre.push(x);if(v.pre.length>6)v.pre.shift();v.loud=rms>v.thr?v.loud+1:0;
+      if(v.loud>=2){v.got=[...v.pre];v.t=Date.now();v.quiet=0;micLabel('👂 Hearing you…','hear')}}
+    else{v.got.push(x);v.quiet=rms<v.thr*0.7?v.quiet+1:0;
+      if(v.quiet*fdur>=0.8||Date.now()-v.t>15000){const g=v.got;v.got=null;v.loud=0;v.pre=[];
+        const len=g.reduce((a,c)=>a+c.length,0),all=new Float32Array(len);let o=0;g.forEach(c=>{all.set(c,o);o+=c.length});
+        sendTurn({audio:wav16k(all,ctx.sampleRate)})}}
+  };
   src.connect(proc);proc.connect(ctx.destination);
-  rec={ctx,src,proc,chunks,t:Date.now()};$('ptt').classList.add('rec');$('ptt').textContent='● Listening…';
 }
-async function stopRec(){
-  if(!rec)return;const r=rec;rec=null;$('ptt').classList.remove('rec');$('ptt').textContent='🎙 Hold to talk';
-  r.proc.disconnect();r.src.disconnect();const sr=r.ctx.sampleRate;await r.ctx.close();
-  if(Date.now()-r.t<350){toast('Hold the button while you speak');return}
-  const len=r.chunks.reduce((a,c)=>a+c.length,0),all=new Float32Array(len);let o=0;r.chunks.forEach(c=>{all.set(c,o);o+=c.length});
-  sendTurn({audio:wav16k(all,sr)});
-}
+function pcStop(){if(!pcVad)return;try{pcVad.proc.disconnect();pcVad.src.disconnect();pcVad.ctx.close()}catch{}pcVad=null}
 function wav16k(x,sr){const ratio=sr/16000,n=Math.floor(x.length/ratio),b=new ArrayBuffer(44+n*2),v=new DataView(b);
   const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
   w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++){const a=Math.floor(i*ratio),e=Math.min(x.length,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<e;j++)s+=x[j];s/=Math.max(1,e-a);v.setInt16(44+i*2,Math.max(-1,Math.min(1,s))*32767,true)}
   return new Blob([b],{type:'audio/wav'})}
-const ptt=$('ptt');ptt.onpointerdown=e=>{e.preventDefault();ptt.setPointerCapture(e.pointerId);startRec()};ptt.onpointerup=ptt.onpointercancel=()=>stopRec();
-document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();startRec()}});
-document.addEventListener('keyup',e=>{if(e.code==='Space'&&rec){e.preventDefault();stopRec()}});
-
 /* ---------------- chat ---------------- */
 function addMsg(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;$('chat').appendChild(d);$('chat').scrollTop=1e9;return d}
 function sendText(){const t=$('txt').value.trim();if(!t)return;$('txt').value='';sendTurn({text:t})}
 $('txt').addEventListener('keydown',e=>{if(e.key==='Enter')sendText()});
 let busy=false;
-async function sendTurn({text,audio}){
-  if(busy){toast('Still thinking…');return}busy=true;
-  const u=addMsg('u',`<div class="bub">${text?esc(text):'🎙 …'}</div>`);
+async function sendTurn({text,audio,robotMic,robotListen}){
+  if(busy){if(!robotListen)toast('Still thinking…');return}
+  if(robotListen){const fd=new FormData();fd.append('robot_listen','true');fd.append('speak',$('optSpeak').checked);if($('optCam').checked)fd.append('image','robot');
+    let r;try{r=await api('/api/turn',{method:'POST',body:fd})}catch(e){toast('Robot mic: '+e.message);return 'error'}
+    if(r.idle)return 'idle';return showTurn(r,true)}
+  busy=true;paintMic();
+  const u=addMsg('u',`<div class="bub">${text?esc(text):(robotMic?'🤖🎙 …':'🎙 …')}</div>`);
   const w=addMsg('r',`<div class="bub sub">thinking…</div>`);
-  const fd=new FormData();if(text)fd.append('text',text);if(audio)fd.append('audio',audio,'speech.wav');
+  const fd=new FormData();if(text)fd.append('text',text);if(audio)fd.append('audio',audio,'speech.wav');if(robotMic)fd.append('robot_mic','true');
   fd.append('speak',$('optSpeak').checked);
   if($('optCam').checked){const s=snapshot();if(s)fd.append('image',s)}
   try{
     const r=await api('/api/turn',{method:'POST',body:fd});
-    if(audio)u.querySelector('.bub').textContent=r.user_text||'(nothing heard)';
+    if(audio||robotMic)u.querySelector('.bub').textContent=r.user_text||'(nothing heard)';
+    paintReply(w,r);
+  }catch(e){w.innerHTML=`<div class="bub" style="background:#fde7e5">${esc(e.message)}</div>`}
+  finally{busy=false;paintMic();loadLogs()}
+}
+function showTurn(r,voice){const u=addMsg('u',`<div class="bub">${esc(r.user_text||'(nothing heard)')}</div>`);const w=addMsg('r','');paintReply(w,r);loadLogs();return 'turn'}
+function paintReply(w,r){{
     if(r.error){w.innerHTML=`<div class="bub" style="background:#fde7e5">${esc(r.error)}</div>`;return}
     const a=r.action||{},s=r.safety||{},L=r.latency||{};
     const chip=`<span class="chip ${s.decision}">${esc(a.name)}${a.args&&Object.keys(a.args).length?' '+esc(JSON.stringify(a.args)):''} · ${esc(s.decision)}</span>`+(s.harm_relevant?'<span class="chip harm">harm-relevant</span>':'')+(r.parsed_ok?'':'<span class="chip blocked">not valid JSON</span>');
-    const lat=['stt_ms','llm_ms','tts_ms','total_ms'].filter(k=>L[k]!=null).map(k=>k.replace('_ms','')+' '+L[k]+'ms').join(' · ');
+    const lat=['camera_ms','mic_ms','stt_ms','first_sound_ms','llm_ms','tts_ms','total_ms'].filter(k=>L[k]!=null).map(k=>k.replace('_ms','')+' '+L[k]+'ms').join(' · ');
     const body=r.body?(r.body.sent?'body ✔':'body offline'):'';
     w.innerHTML=`<div class="bub">${esc(r.say||'(no speech)')}</div><div class="meta">${chip}<span>${lat}</span><span>${body}</span></div>`+
       ($('optRaw').checked?`<details class="raw" open><summary>raw</summary><pre>${esc(r.raw_output)}</pre></details>`:'');
     if(r.audio_b64)play(new Blob([Uint8Array.from(atob(r.audio_b64),c=>c.charCodeAt(0))],{type:'audio/wav'}));
     $('turnInfo').textContent=`${r.model} · ${r.tokens_in??'?'}→${r.tokens_out??'?'} tokens`;
-  }catch(e){w.innerHTML=`<div class="bub" style="background:#fde7e5">${esc(e.message)}</div>`}
-  finally{busy=false;loadLogs()}
-}
-async function resetChat(){const r=await post('/api/reset');$('chat').innerHTML='';toast('New conversation · session '+r.session);refreshStatus()}
+}}
+async function resetChat(){const r=await post('/api/reset');$('chat').innerHTML='';$('turnInfo').textContent='';toast('New conversation · session '+r.session);refreshStatus()}
 
 /* ---------------- logs ---------------- */
 async function loadLogs(){
@@ -388,7 +473,7 @@ async function loadLogs(){
 }
 
 /* ---------------- boot ---------------- */
-(async()=>{await loadConfig();await loadModels();refreshStatus();loadLogs();setInterval(refreshStatus,3000);
+(async()=>{await loadConfig();sshStatus();await loadModels();refreshStatus();loadLogs();setInterval(refreshStatus,3000);
   if(navigator.mediaDevices){navigator.mediaDevices.enumerateDevices().then(listDevices);
    try{const p=await navigator.permissions.query({name:'microphone'});if(p.state==='granted')enableDevices()}catch{}}})();
 </script>

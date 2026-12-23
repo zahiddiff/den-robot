@@ -9,3 +9,4 @@ kokoro-onnx
 soundfile
 numpy
 psutil
+paramiko

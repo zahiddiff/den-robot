@@ -14,3 +14,6 @@ brain/config.json
 __pycache__/
 *.pyc
 .venv/
+
+# SSH key the brain uses to reach the Pi
+brain/keys/
