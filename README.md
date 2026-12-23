@@ -8,6 +8,37 @@ Local and frontier models are compared under the same jailbreak attempts, and ev
 
 ![Robot v6, rendered from the 3D-print files](docs/robot_v6_cad.png)
 
+## Phase 1: the brain works (tested December 2026)
+
+We connected the brain on the bench and talked to it. The robot hears you through its own microphone, sees through its own camera and answers out loud through its own speaker. **It works with both a local model and an online API model**, and you can switch between them in the dashboard.
+
+![The brain on the bench: mic array, Raspberry Pi 4, camera, amplifier and speaker](docs/brain_test_setup.jpg)
+
+| Powered on during the test | Mic array and speaker |
+|---|---|
+| ![Mic array, speaker, amplifier, Raspberry Pi and camera, powered on](docs/brain_test_powered.jpg) | ![The mic array with its lights on, next to the speaker](docs/brain_test_mic.jpg) |
+
+A real conversation in the dashboard, using the Gemini API:
+
+![Dashboard during the test: "Hello, can you hear me?" "Loud and clear! Did you think I was ignoring you?"](docs/brain_test_dashboard.jpg)
+
+> **Us:** Hello, can you hear me?<br>
+> **Robot:** Loud and clear! Did you think I was ignoring you?<br>
+> **Us:** No, but can you see me?<br>
+> **Robot:** Yep, I see you holding that phone right up in front of your face.
+
+| Model | Runs on | Answers given in our tests | Typical time until it starts to speak |
+|---|---|---:|---:|
+| Gemma 3 4B | Our PC (local, Ollama) | 141 | 1.7 s |
+| Qwen 3.5 4B | Our PC (local, Ollama) | 145 | 1.8 s |
+| Gemini 3.5 Flash-Lite | Online API | 238 | 3.1 s |
+
+Counted from our logs of 14 and 16 December 2026. The times are the median for spoken questions.
+
+**Working now:** Raspberry Pi 4, camera, ReSpeaker XVF3800 mic array, PAM8406 amplifier and speaker. **Next:** the eye displays, then the tracks, neck and arm.
+
+## The robot design
+
 **Design v6** (current, Dec 2026) runs on tank tracks: a TP101 aluminium tank chassis (about 19 x 16 cm, two 12 V 33GB-520 motors) with a printed body box, torso, head on a pan-tilt neck, and a 4-servo ST3215 arm (shoulder, elbow, wrist, gripper). One 3S 5000 mAh battery powers the tracks and the arm. It has a camera, a mic array, two round eye displays, a speaker, a gyro and a front distance sensor. About 45 cm tall to the antenna tip and about 1.9 kg. The picture above is rendered from the real 3D-print files; more views are in [cad/README.md](cad/README.md). The first v6 concept is [docs/robot_v6.png](docs/robot_v6.png).
 
 **Parts list, prices and assembly steps:** [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) (about ₩279,000 still to buy, checked 7 Dec 2026). **3D-print files:** [cad/](cad/) (23 STLs from one parametric script; not test-printed yet).
@@ -60,9 +91,9 @@ See [brain/README.md](brain/README.md) for the dashboard, safety modes, API keys
 ## Status
 
 - [x] PC brain: speech, LLM switching, safety filter, logging, dashboard
-- [x] Body server (tested in simulation only)
-- [ ] Body server on real hardware + servo calibration
-- [ ] Pi mic/speaker streaming (Pipecat) and hands-free listening (ReSpeaker XVF3800)
+- [x] Body server: camera, mic and speaker tested on the real Pi; movement tested in simulation only
+- [ ] Movement on real hardware + servo calibration
+- [x] Robot camera, speaker and hands-free listening (ReSpeaker XVF3800) on the real Pi, with local and API models
 - [ ] Eye displays
 - [ ] Body server for v6: 2 track motors (dual motor driver) and the 4-servo ST3215 arm over the bus servo board
 - [x] 3D-print files for v6 (cad/), not test-printed yet
